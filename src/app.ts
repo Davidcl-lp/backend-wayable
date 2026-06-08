@@ -1,0 +1,22 @@
+import cors from "cors";
+import express, { Express } from "express";
+import { Environment } from "./config/Environment.js";
+import { createHealthRouter } from "./presentation/http/routes/createHealthRouter.js";
+
+export function createApp(environment: Environment): Express {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.set("trust proxy", environment.TRUST_PROXY_HOPS);
+  app.use(
+    cors({
+      origin: environment.FRONTEND_ORIGIN,
+      credentials: true,
+    }),
+  );
+  app.use(express.json({ limit: "32kb" }));
+
+  app.use("/health", createHealthRouter());
+
+  return app;
+}
