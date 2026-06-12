@@ -1,4 +1,4 @@
-const overpassApiUrl = "https://overpass-api.de/api/interpreter";
+const overpassApiUrl = "http://localhost:12345/api/interpreter";
 const searchRadiusMeters = 1000;
 const overpassQuery = `[out:json][timeout:60];
 node["name"="Tamaraceite"]["place"](27.9,-15.6,28.2,-15.3)->.center;
