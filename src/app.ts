@@ -2,6 +2,7 @@ import cors from "cors";
 import express, { Express } from "express";
 import { Environment } from "./config/Environment.js";
 import { createHealthRouter } from "./presentation/http/routes/createHealthRouter.js";
+import { createNearbyNodesRouter } from "./presentation/http/routes/createNearbyNodesRouter.js";
 
 export function createApp(environment: Environment): Express {
   const app = express();
@@ -17,6 +18,7 @@ export function createApp(environment: Environment): Express {
   app.use(express.json({ limit: "32kb" }));
 
   app.use("/health", createHealthRouter());
+  app.use("/nodes/nearby", createNearbyNodesRouter());
 
   return app;
 }
