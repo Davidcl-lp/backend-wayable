@@ -43,7 +43,11 @@ export function createNearbyNodesRouter(): Router {
       req.query["originLatitude"] === undefined ||
       req.query["originLongitude"] === undefined ||
       req.query["destinationLatitude"] === undefined ||
-      req.query["destinationLongitude"] === undefined
+      req.query["destinationLongitude"] === undefined ||
+      isNaN(originLatitude) ||
+      isNaN(originLongitude) ||
+      isNaN(destinationLatitude) ||
+      isNaN(destinationLongitude)
     ) {
       res.status(400).json({ error: "Invalid coordinates." });
       return;
