@@ -53,14 +53,14 @@ export function createNearbyNodesRouter(): Router {
       return;
     }
 
-    const south: number = Math.min(originLatitude, destinationLatitude) - 5 / 111;
-    const north: number = Math.max(originLatitude, destinationLatitude) + 5 / 111;
+    const south: number = Math.min(originLatitude, destinationLatitude) - 0.3 / 111;
+    const north: number = Math.max(originLatitude, destinationLatitude) + 0.3 / 111;
     const west: number =
       Math.min(originLongitude, destinationLongitude) -
-      5 / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
+      0.3 / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
     const east: number =
       Math.max(originLongitude, destinationLongitude) +
-      5 / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
+      0.3 / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
     const query: string = `[out:json][timeout:60];node(${south},${west},${north},${east});out;`;
 
     try {
