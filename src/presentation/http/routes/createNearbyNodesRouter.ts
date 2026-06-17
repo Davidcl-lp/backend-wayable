@@ -61,7 +61,7 @@ export function createNearbyNodesRouter(): Router {
     const east: number =
       Math.max(originLongitude, destinationLongitude) +
       0.3 / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
-    const query: string = `[out:json][timeout:60];node(${south},${west},${north},${east});out;`;
+    const query: string = `[out:json][timeout:60];way["highway"](${south},${west},${north},${east});node(w);out;`;
 
     try {
       const response = await fetch(overpassUrl, {
