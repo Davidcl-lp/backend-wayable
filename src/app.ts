@@ -3,6 +3,7 @@ import express, { Express } from "express";
 import { Environment } from "./config/Environment.js";
 import { createHealthRouter } from "./presentation/http/routes/createHealthRouter.js";
 import { createNearbyNodesRouter } from "./presentation/http/routes/createNearbyNodesRouter.js";
+import { createRouteRouter } from "./presentation/http/routes/createRouteRouter.js";
 
 export function createApp(environment: Environment): Express {
   const app = express();
@@ -19,6 +20,7 @@ export function createApp(environment: Environment): Express {
 
   app.use("/health", createHealthRouter());
   app.use("/nodes/nearby", createNearbyNodesRouter());
+  app.use("/route", createRouteRouter());
 
   return app;
 }
