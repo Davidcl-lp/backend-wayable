@@ -175,6 +175,7 @@ export function createRouteRouter(): Router {
             if (a && b) {
               const d: number = distance(a.lat, a.lon, b.lat, b.lon);
               edges.push({ from: a.id, to: b.id, distance: d });
+              edges.push({ from: b.id, to: a.id, distance: d });
             }
           }
         }
