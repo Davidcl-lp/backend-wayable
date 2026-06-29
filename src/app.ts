@@ -1,6 +1,7 @@
 import cors from "cors";
 import express, { Express } from "express";
 import { Environment } from "./config/Environment.js";
+import { createAuthRouter } from "./presentation/http/routes/createAuthRouter.js";
 import { createHealthRouter } from "./presentation/http/routes/createHealthRouter.js";
 import { createNearbyNodesRouter } from "./presentation/http/routes/createNearbyNodesRouter.js";
 import { createRouteRouter } from "./presentation/http/routes/createRouteRouter.js";
@@ -21,6 +22,7 @@ export function createApp(environment: Environment): Express {
   app.use("/health", createHealthRouter());
   app.use("/nodes/nearby", createNearbyNodesRouter());
   app.use("/route", createRouteRouter());
+  app.use("/api/auth", createAuthRouter());
 
   return app;
 }
