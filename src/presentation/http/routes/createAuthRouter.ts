@@ -61,7 +61,7 @@ export function createAuthRouter(): Router {
 
     let found: User | undefined;
     for (const user of users) {
-      if (user.email === email) {
+      if (user.email === email.toLowerCase()) {
         found = user;
       }
     }
