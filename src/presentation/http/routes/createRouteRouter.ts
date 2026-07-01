@@ -10,19 +10,19 @@ interface OverpassElement {
   nodes?: number[];
 }
 
-interface GraphNode {
+export interface GraphNode {
   id: number;
   lat: number;
   lon: number;
 }
 
-interface Edge {
+export interface Edge {
   from: number;
   to: number;
   distance: number;
 }
 
-function distance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+export function distance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const dLat: number = ((lat2 - lat1) * Math.PI) / 180;
   const dLon: number = ((lon2 - lon1) * Math.PI) / 180;
   const a: number =
@@ -31,7 +31,7 @@ function distance(lat1: number, lon1: number, lat2: number, lon2: number): numbe
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function closestNode(nodes: Map<number, GraphNode>, lat: number, lon: number): GraphNode | undefined {
+export function closestNode(nodes: Map<number, GraphNode>, lat: number, lon: number): GraphNode | undefined {
   let closest: GraphNode | undefined;
   let closestDistance: number = Infinity;
   for (const node of nodes.values()) {
@@ -44,7 +44,7 @@ function closestNode(nodes: Map<number, GraphNode>, lat: number, lon: number): G
   return closest;
 }
 
-function shortestPath(nodes: Map<number, GraphNode>, edges: Map<number, Edge[]>, start: number, end: number): number[] {
+export function shortestPath(nodes: Map<number, GraphNode>, edges: Map<number, Edge[]>, start: number, end: number): number[] {
   const distances = new Map<number, number>();
   const previous = new Map<number, number>();
   const visited = new Set<number>();
