@@ -1,0 +1,79 @@
+import { AddressInfo } from "node:net";
+import { Server } from "node:http";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../src/app.js";
+import { EnvironmentLoader } from "../src/config/Environment.js";
+
+describe("auth", (): void => {
+  let server: Server;
+  let baseUrl: string;
+
+  beforeAll(async (): Promise<void> => {
+    server = createApp(new EnvironmentLoader().load({ NODE_ENV: "test" })).listen(0);
+    await new Promise<void>((resolve: () => void): void => {
+      server.once("listening", resolve);
+    });
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async (): Promise<void> => {
+    await new Promise<void>((resolve: () => void): void => {
+      server.close((): void => resolve());
+    });
+  });
+
+  async function post(path: string, body: object): Promise<Response> {
+    return fetch(`${baseUrl}/api/auth/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it("registers a user and does not return the password", async (): Promise<void> => {
+    const response = await post("register", { email: "Ana@Example.com", displayName: "Ana", password: "password123" });
+    const body = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(body.email).toBe("ana@example.com");
+    expect(body.passwordHash).toBeUndefined();
+  });
+
+  it("rejects an email that is already registered", async (): Promise<void> => {
+    const response = await post("register", { email: "ana@example.com", displayName: "Ana", password: "password123" });
+
+    expect(response.status).toBe(409);
+  });
+
+  it("rejects a short password", async (): Promise<void> => {
+    const response = await post("register", { email: "luis@example.com", displayName: "Luis", password: "123" });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("logs in with the right password", async (): Promise<void> => {
+    const response = await post("login", { email: "ana@example.com", password: "password123" });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).displayName).toBe("Ana");
+  });
+
+  it("rejects a wrong password", async (): Promise<void> => {
+    const response = await post("login", { email: "ana@example.com", password: "wrong" });
+
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("route validation", (): void => {
+  it("rejects missing coordinates", async (): Promise<void> => {
+    const server: Server = createApp(new EnvironmentLoader().load({ NODE_ENV: "test" })).listen(0);
+    await new Promise<void>((resolve: () => void): void => {
+      server.once("listening", resolve);
+    });
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/route?originLatitude=28.1`);
+    server.close();
+
+    expect(response.status).toBe(400);
+  });
+});
