@@ -35,8 +35,9 @@ describe("auth", (): void => {
     const body = await response.json();
 
     expect(response.status).toBe(201);
-    expect(body.email).toBe("ana@example.com");
-    expect(body.passwordHash).toBeUndefined();
+    expect(body.user.email).toBe("ana@example.com");
+    expect(body.user.passwordHash).toBeUndefined();
+    expect(typeof body.accessToken).toBe("string");
   });
 
   it("rejects an email that is already registered", async (): Promise<void> => {
@@ -55,7 +56,21 @@ describe("auth", (): void => {
     const response = await post("login", { email: "ana@example.com", password: "password123" });
 
     expect(response.status).toBe(200);
-    expect((await response.json()).displayName).toBe("Ana");
+    expect((await response.json()).user.displayName).toBe("Ana");
+  });
+
+  it("rejects /me without a token", async (): Promise<void> => {
+    const response = await fetch(`${baseUrl}/api/auth/me`);
+
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects /me with a fake token", async (): Promise<void> => {
+    const response = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: "Bearer not-a-real-token" },
+    });
+
+    expect(response.status).toBe(401);
   });
 
   it("rejects a wrong password", async (): Promise<void> => {

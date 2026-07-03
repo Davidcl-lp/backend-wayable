@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import { jwtVerify, SignJWT } from "jose";
 import { randomUUID } from "node:crypto";
 import { Request, Response, Router } from "express";
 
@@ -10,6 +11,19 @@ interface User {
 }
 
 const users: User[] = [];
+
+const secret = new TextEncoder().encode("wayable-secret-key-for-tokens-1234567890");
+
+async function createAccessToken(userId: string): Promise<{ token: string; expiresAt: Date }> {
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+  const token = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setIssuedAt()
+    .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
+    .sign(secret);
+  return { token: token, expiresAt: expiresAt };
+}
 
 export function createAuthRouter(): Router {
   const router = Router();
@@ -47,7 +61,12 @@ export function createAuthRouter(): Router {
     };
     users.push(user);
 
-    res.status(201).json({ id: user.id, email: user.email, displayName: user.displayName });
+    const accessToken = await createAccessToken(user.id);
+    res.status(201).json({
+      user: { id: user.id, email: user.email, displayName: user.displayName },
+      accessToken: accessToken.token,
+      accessTokenExpiresAt: accessToken.expiresAt.toISOString(),
+    });
   });
 
   router.post("/login", async (req: Request, res: Response): Promise<void> => {
@@ -71,7 +90,37 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    res.json({ id: found.id, email: found.email, displayName: found.displayName });
+    const accessToken = await createAccessToken(found.id);
+    res.json({
+      user: { id: found.id, email: found.email, displayName: found.displayName },
+      accessToken: accessToken.token,
+      accessTokenExpiresAt: accessToken.expiresAt.toISOString(),
+    });
+  });
+
+  router.get("/me", async (req: Request, res: Response): Promise<void> => {
+    const header = req.headers.authorization;
+    if (!header || !header.startsWith("Bearer ")) {
+      res.status(401).json({ error: "Not authenticated." });
+      return;
+    }
+
+    let userId: string | undefined;
+    try {
+      const result = await jwtVerify(header.slice(6), secret);
+      userId = result.payload.sub;
+    } catch {
+      res.status(401).json({ error: "Invalid token." });
+      return;
+    }
+
+    for (const user of users) {
+      if (user.id === userId) {
+        res.json({ id: user.id, email: user.email, displayName: user.displayName });
+        return;
+      }
+    }
+    res.status(401).json({ error: "Invalid token." });
   });
 
   return router;
