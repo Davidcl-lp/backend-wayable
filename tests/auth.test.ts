@@ -59,6 +59,16 @@ describe("auth", (): void => {
     expect((await response.json()).user.displayName).toBe("Ana");
   });
 
+  it("returns the current user with the access token", async (): Promise<void> => {
+    const login = await (await post("login", { email: "ana@example.com", password: "password123" })).json();
+    const response = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${login.accessToken}` },
+    });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).email).toBe("ana@example.com");
+  });
+
   it("rejects /me without a token", async (): Promise<void> => {
     const response = await fetch(`${baseUrl}/api/auth/me`);
 

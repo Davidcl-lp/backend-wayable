@@ -107,7 +107,7 @@ export function createAuthRouter(): Router {
 
     let userId: string | undefined;
     try {
-      const result = await jwtVerify(header.slice(6), secret);
+      const result = await jwtVerify(header.slice(7), secret);
       userId = result.payload.sub;
     } catch {
       res.status(401).json({ error: "Invalid token." });
