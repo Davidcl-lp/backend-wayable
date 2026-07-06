@@ -1,3 +1,4 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Express } from "express";
 import { Environment } from "./config/Environment.js";
@@ -18,6 +19,7 @@ export function createApp(environment: Environment): Express {
     }),
   );
   app.use(express.json({ limit: "32kb" }));
+  app.use(cookieParser());
 
   app.use("/health", createHealthRouter());
   app.use("/nodes/nearby", createNearbyNodesRouter());

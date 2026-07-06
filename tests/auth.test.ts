@@ -69,6 +69,32 @@ describe("auth", (): void => {
     expect((await response.json()).email).toBe("ana@example.com");
   });
 
+  it("gives a new access token with the refresh cookie", async (): Promise<void> => {
+    const login = await post("login", { email: "ana@example.com", password: "password123" });
+    const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+    const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: cookie } });
+
+    expect(login.headers.get("set-cookie")).toContain("HttpOnly");
+    expect(response.status).toBe(200);
+    expect(typeof (await response.json()).accessToken).toBe("string");
+  });
+
+  it("logs out and the refresh cookie stops working", async (): Promise<void> => {
+    const login = await post("login", { email: "ana@example.com", password: "password123" });
+    const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+    const logout = await fetch(`${baseUrl}/api/auth/logout`, { method: "POST", headers: { Cookie: cookie } });
+    const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: cookie } });
+
+    expect(logout.status).toBe(204);
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects refresh without a cookie", async (): Promise<void> => {
+    const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST" });
+
+    expect(response.status).toBe(401);
+  });
+
   it("rejects /me without a token", async (): Promise<void> => {
     const response = await fetch(`${baseUrl}/api/auth/me`);
 
