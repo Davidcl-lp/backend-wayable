@@ -79,6 +79,15 @@ describe("auth", (): void => {
     expect(typeof (await response.json()).accessToken).toBe("string");
   });
 
+  it("does not accept the same refresh cookie twice", async (): Promise<void> => {
+    const login = await post("login", { email: "ana@example.com", password: "password123" });
+    const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+    await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: cookie } });
+    const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: cookie } });
+
+    expect(response.status).toBe(401);
+  });
+
   it("logs out and the refresh cookie stops working", async (): Promise<void> => {
     const login = await post("login", { email: "ana@example.com", password: "password123" });
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;

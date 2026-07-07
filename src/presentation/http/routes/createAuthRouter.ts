@@ -132,6 +132,7 @@ export function createAuthRouter(): Router {
     for (let i = 0; i < sessions.length; i++) {
       if (sessions[i]!.refreshToken === refreshToken) {
         session = sessions[i];
+        sessions.splice(i, 1);
         break;
       }
     }
