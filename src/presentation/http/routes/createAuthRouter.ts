@@ -1,23 +1,10 @@
+import { PrismaClient } from "@prisma/client";
 import argon2 from "argon2";
 import { jwtVerify, SignJWT } from "jose";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { CookieOptions, Request, Response, Router } from "express";
 
-interface User {
-  id: string;
-  email: string;
-  displayName: string;
-  passwordHash: string;
-}
-
-interface Session {
-  refreshToken: string;
-  userId: string;
-  expiresAt: Date;
-}
-
-const users: User[] = [];
-const sessions: Session[] = [];
+const prisma = new PrismaClient();
 
 const cookieOptions: CookieOptions = {
   httpOnly: true,
@@ -39,10 +26,10 @@ async function createAccessToken(userId: string): Promise<{ token: string; expir
   return { token: token, expiresAt: expiresAt };
 }
 
-function createSession(res: Response, userId: string): void {
+async function createSession(res: Response, userId: string): Promise<void> {
   const refreshToken = randomBytes(48).toString("base64url");
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  sessions.push({ refreshToken: refreshToken, userId: userId, expiresAt: expiresAt });
+  await prisma.authSession.create({ data: { refreshToken: refreshToken, userId: userId, expiresAt: expiresAt } });
   res.cookie("wayable_refresh_token", refreshToken, { ...cookieOptions, expires: expiresAt });
 }
 
@@ -67,23 +54,22 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    for (const user of users) {
-      if (user.email === email.toLowerCase()) {
-        res.status(409).json({ error: "Email already registered." });
-        return;
-      }
+    const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    if (existing) {
+      res.status(409).json({ error: "Email already registered." });
+      return;
     }
 
-    const user: User = {
-      id: randomUUID(),
-      email: email.toLowerCase(),
-      displayName: displayName.trim(),
-      passwordHash: await argon2.hash(password),
-    };
-    users.push(user);
+    const user = await prisma.user.create({
+      data: {
+        email: email.toLowerCase(),
+        displayName: displayName.trim(),
+        passwordHash: await argon2.hash(password),
+      },
+    });
 
     const accessToken = await createAccessToken(user.id);
-    createSession(res, user.id);
+    await createSession(res, user.id);
     res.status(201).json({
       user: { id: user.id, email: user.email, displayName: user.displayName },
       accessToken: accessToken.token,
@@ -100,12 +86,7 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    let found: User | undefined;
-    for (const user of users) {
-      if (user.email === email.toLowerCase()) {
-        found = user;
-      }
-    }
+    const found = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
 
     if (!found || !(await argon2.verify(found.passwordHash, password))) {
       res.status(401).json({ error: "Invalid credentials." });
@@ -113,7 +94,7 @@ export function createAuthRouter(): Router {
     }
 
     const accessToken = await createAccessToken(found.id);
-    createSession(res, found.id);
+    await createSession(res, found.id);
     res.json({
       user: { id: found.id, email: found.email, displayName: found.displayName },
       accessToken: accessToken.token,
@@ -128,13 +109,9 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    let session: Session | undefined;
-    for (let i = 0; i < sessions.length; i++) {
-      if (sessions[i]!.refreshToken === refreshToken) {
-        session = sessions[i];
-        sessions.splice(i, 1);
-        break;
-      }
+    const session = await prisma.authSession.findUnique({ where: { refreshToken: refreshToken } });
+    if (session) {
+      await prisma.authSession.delete({ where: { id: session.id } });
     }
     if (!session || session.expiresAt < new Date()) {
       res.clearCookie("wayable_refresh_token", cookieOptions);
@@ -142,12 +119,7 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    let user: User | undefined;
-    for (const u of users) {
-      if (u.id === session.userId) {
-        user = u;
-      }
-    }
+    const user = await prisma.user.findUnique({ where: { id: session.userId } });
     if (!user) {
       res.clearCookie("wayable_refresh_token", cookieOptions);
       res.status(401).json({ error: "Invalid refresh token." });
@@ -155,7 +127,7 @@ export function createAuthRouter(): Router {
     }
 
     const accessToken = await createAccessToken(user.id);
-    createSession(res, user.id);
+    await createSession(res, user.id);
     res.json({
       user: { id: user.id, email: user.email, displayName: user.displayName },
       accessToken: accessToken.token,
@@ -163,13 +135,10 @@ export function createAuthRouter(): Router {
     });
   });
 
-  router.post("/logout", (req: Request, res: Response): void => {
+  router.post("/logout", async (req: Request, res: Response): Promise<void> => {
     const refreshToken = req.cookies?.wayable_refresh_token;
-    for (let i = 0; i < sessions.length; i++) {
-      if (sessions[i]!.refreshToken === refreshToken) {
-        sessions.splice(i, 1);
-        break;
-      }
+    if (typeof refreshToken === "string") {
+      await prisma.authSession.deleteMany({ where: { refreshToken: refreshToken } });
     }
     res.clearCookie("wayable_refresh_token", cookieOptions);
     res.status(204).send();
@@ -191,11 +160,14 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    for (const user of users) {
-      if (user.id === userId) {
-        res.json({ id: user.id, email: user.email, displayName: user.displayName });
-        return;
-      }
+    if (!userId) {
+      res.status(401).json({ error: "Invalid token." });
+      return;
+    }
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (user) {
+      res.json({ id: user.id, email: user.email, displayName: user.displayName });
+      return;
     }
     res.status(401).json({ error: "Invalid token." });
   });

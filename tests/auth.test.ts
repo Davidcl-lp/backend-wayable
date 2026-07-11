@@ -1,3 +1,4 @@
+import { PrismaClient } from "@prisma/client";
 import { AddressInfo } from "node:net";
 import { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +10,9 @@ describe("auth", (): void => {
   let baseUrl: string;
 
   beforeAll(async (): Promise<void> => {
+    const prisma = new PrismaClient();
+    await prisma.user.deleteMany({ where: { email: { endsWith: "@example.com" } } });
+    await prisma.$disconnect();
     server = createApp(new EnvironmentLoader().load({ NODE_ENV: "test" })).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);
