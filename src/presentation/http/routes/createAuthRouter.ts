@@ -3,6 +3,7 @@ import argon2 from "argon2";
 import { jwtVerify, SignJWT } from "jose";
 import { randomBytes } from "node:crypto";
 import { CookieOptions, Request, Response, Router } from "express";
+import { Environment } from "../../../config/Environment.js";
 
 const prisma = new PrismaClient();
 
@@ -13,27 +14,25 @@ const cookieOptions: CookieOptions = {
   path: "/api/auth",
 };
 
-const secret = new TextEncoder().encode("wayable-secret-key-for-tokens-1234567890");
-
-async function createAccessToken(userId: string): Promise<{ token: string; expiresAt: Date }> {
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+async function createAccessToken(environment: Environment, userId: string): Promise<{ token: string; expiresAt: Date }> {
+  const expiresAt = new Date(Date.now() + environment.ACCESS_TOKEN_TTL_MINUTES * 60 * 1000);
   const token = await new SignJWT({})
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuedAt()
     .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
-    .sign(secret);
+    .sign(new TextEncoder().encode(environment.ACCESS_TOKEN_SECRET));
   return { token: token, expiresAt: expiresAt };
 }
 
-async function createSession(res: Response, userId: string): Promise<void> {
+async function createSession(environment: Environment, res: Response, userId: string): Promise<void> {
   const refreshToken = randomBytes(48).toString("base64url");
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + environment.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
   await prisma.authSession.create({ data: { refreshToken: refreshToken, userId: userId, expiresAt: expiresAt } });
   res.cookie("wayable_refresh_token", refreshToken, { ...cookieOptions, expires: expiresAt });
 }
 
-export function createAuthRouter(): Router {
+export function createAuthRouter(environment: Environment): Router {
   const router = Router();
 
   router.post("/register", async (req: Request, res: Response): Promise<void> => {
@@ -68,8 +67,8 @@ export function createAuthRouter(): Router {
       },
     });
 
-    const accessToken = await createAccessToken(user.id);
-    await createSession(res, user.id);
+    const accessToken = await createAccessToken(environment, user.id);
+    await createSession(environment, res, user.id);
     res.status(201).json({
       user: { id: user.id, email: user.email, displayName: user.displayName },
       accessToken: accessToken.token,
@@ -93,8 +92,8 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    const accessToken = await createAccessToken(found.id);
-    await createSession(res, found.id);
+    const accessToken = await createAccessToken(environment, found.id);
+    await createSession(environment, res, found.id);
     res.json({
       user: { id: found.id, email: found.email, displayName: found.displayName },
       accessToken: accessToken.token,
@@ -126,8 +125,8 @@ export function createAuthRouter(): Router {
       return;
     }
 
-    const accessToken = await createAccessToken(user.id);
-    await createSession(res, user.id);
+    const accessToken = await createAccessToken(environment, user.id);
+    await createSession(environment, res, user.id);
     res.json({
       user: { id: user.id, email: user.email, displayName: user.displayName },
       accessToken: accessToken.token,
@@ -153,7 +152,7 @@ export function createAuthRouter(): Router {
 
     let userId: string | undefined;
     try {
-      const result = await jwtVerify(header.slice(7), secret);
+      const result = await jwtVerify(header.slice(7), new TextEncoder().encode(environment.ACCESS_TOKEN_SECRET));
       userId = result.payload.sub;
     } catch {
       res.status(401).json({ error: "Invalid token." });

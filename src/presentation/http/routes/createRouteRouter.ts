@@ -1,6 +1,5 @@
 import { Request, Response, Router } from "express";
-
-const overpassUrl = "http://localhost:12345/api/interpreter";
+import { Environment } from "../../../config/Environment.js";
 
 interface OverpassElement {
   type: string;
@@ -90,7 +89,7 @@ export function shortestPath(nodes: Map<number, GraphNode>, edges: Map<number, E
   return path;
 }
 
-export function createRouteRouter(): Router {
+export function createRouteRouter(environment: Environment): Router {
   const router = Router();
 
   router.get("/", async (req: Request, res: Response): Promise<void> => {
@@ -113,18 +112,18 @@ export function createRouteRouter(): Router {
       return;
     }
 
-    const south: number = Math.min(originLatitude, destinationLatitude) - 0.3 / 111;
-    const north: number = Math.max(originLatitude, destinationLatitude) + 0.3 / 111;
+    const south: number = Math.min(originLatitude, destinationLatitude) - environment.OVERPASS_SEARCH_RADIUS_KM / 111;
+    const north: number = Math.max(originLatitude, destinationLatitude) + environment.OVERPASS_SEARCH_RADIUS_KM / 111;
     const west: number =
       Math.min(originLongitude, destinationLongitude) -
-      0.3 / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
+      environment.OVERPASS_SEARCH_RADIUS_KM / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
     const east: number =
       Math.max(originLongitude, destinationLongitude) +
-      0.3 / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
+      environment.OVERPASS_SEARCH_RADIUS_KM / (111 * Math.cos((((originLatitude + destinationLatitude) / 2) * Math.PI) / 180));
     const query: string = `[out:json][timeout:60];way["highway"](${south},${west},${north},${east});(._;>;);out;`;
 
     try {
-      const response = await fetch(overpassUrl, {
+      const response = await fetch(environment.OVERPASS_API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ data: query }),
