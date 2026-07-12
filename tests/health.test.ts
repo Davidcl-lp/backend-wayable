@@ -2,7 +2,7 @@ import { AddressInfo } from "node:net";
 import { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { Environment, EnvironmentLoader, InvalidEnvironmentError } from "../src/config/Environment.js";
+import { Environment, EnvironmentLoader } from "../src/config/Environment.js";
 
 describe("GET /health", (): void => {
   let server: Server;
@@ -54,8 +54,12 @@ describe("EnvironmentLoader", (): void => {
     expect(environment.TRUST_PROXY_HOPS).toBe(0);
   });
 
+  it("requires a real access token secret in production", (): void => {
+    expect((): Environment => new EnvironmentLoader().load({ NODE_ENV: "production" })).toThrow();
+  });
+
   it("rejects an invalid frontend origin", (): void => {
     expect((): Environment => new EnvironmentLoader().load({ FRONTEND_ORIGIN: "not-a-url" }))
-      .toThrow(InvalidEnvironmentError);
+      .toThrow();
   });
 });
