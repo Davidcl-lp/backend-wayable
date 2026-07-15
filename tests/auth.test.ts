@@ -3,7 +3,10 @@ import { AddressInfo } from "node:net";
 import { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { EnvironmentLoader } from "../src/config/Environment.js";
+import { createApplicationDependencies } from "../src/composition/createApplicationDependencies.js";
+import { Environment, EnvironmentLoader } from "../src/config/Environment.js";
+
+const testEnvironment: Environment = new EnvironmentLoader().load({ NODE_ENV: "test" });
 
 describe("auth", (): void => {
   let server: Server;
@@ -13,7 +16,7 @@ describe("auth", (): void => {
     const prisma = new PrismaClient();
     await prisma.user.deleteMany({ where: { email: { endsWith: "@example.com" } } });
     await prisma.$disconnect();
-    server = createApp(new EnvironmentLoader().load({ NODE_ENV: "test" })).listen(0);
+    server = createApp(testEnvironment, createApplicationDependencies(testEnvironment)).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);
     });
@@ -131,11 +134,11 @@ describe("auth", (): void => {
 
 describe("route validation", (): void => {
   it("rejects missing coordinates", async (): Promise<void> => {
-    const server: Server = createApp(new EnvironmentLoader().load({ NODE_ENV: "test" })).listen(0);
+    const server: Server = createApp(testEnvironment, createApplicationDependencies(testEnvironment)).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);
     });
-    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/route?originLatitude=28.1`);
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/routes?originLatitude=28.1`);
     server.close();
 
     expect(response.status).toBe(400);

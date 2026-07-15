@@ -2,6 +2,7 @@ import { AddressInfo } from "node:net";
 import { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { createApplicationDependencies } from "../src/composition/createApplicationDependencies.js";
 import { Environment, EnvironmentLoader } from "../src/config/Environment.js";
 
 describe("GET /health", (): void => {
@@ -10,7 +11,7 @@ describe("GET /health", (): void => {
 
   beforeAll(async (): Promise<void> => {
     const environment: Environment = new EnvironmentLoader().load({ NODE_ENV: "test" });
-    server = createApp(environment).listen(0);
+    server = createApp(environment, createApplicationDependencies(environment)).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);
     });

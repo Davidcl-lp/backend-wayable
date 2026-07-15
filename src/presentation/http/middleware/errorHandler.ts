@@ -1,5 +1,6 @@
 import { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
+import { StreetNetworkUnavailableError } from "../../../application/errors/StreetNetworkUnavailableError.js";
 
 export interface ErrorResponseBody {
   readonly error: string;
@@ -23,6 +24,11 @@ export const errorHandler: ErrorRequestHandler<
       }),
     );
     response.status(400).json({ error: "Invalid request", details });
+    return;
+  }
+
+  if (error instanceof StreetNetworkUnavailableError) {
+    response.status(503).json({ error: error.message });
     return;
   }
 

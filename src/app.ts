@@ -1,17 +1,20 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Express, Request, Response } from "express";
+import { ApplicationDependencies } from "./composition/createApplicationDependencies.js";
 import { Environment } from "./config/Environment.js";
 import { createAuthRouter } from "./presentation/http/routes/createAuthRouter.js";
 import { errorHandler } from "./presentation/http/middleware/errorHandler.js";
-import { createNearbyNodesRouter } from "./presentation/http/routes/createNearbyNodesRouter.js";
 import { createRouteRouter } from "./presentation/http/routes/createRouteRouter.js";
 
 interface HealthResponseBody {
   readonly status: "ok";
 }
 
-export function createApp(environment: Environment): Express {
+export function createApp(
+  environment: Environment,
+  dependencies: ApplicationDependencies,
+): Express {
   const app = express();
 
   app.disable("x-powered-by");
@@ -31,10 +34,9 @@ export function createApp(environment: Environment): Express {
       response.status(200).json({ status: "ok" });
     },
   );
-  app.use("/nodes/nearby", createNearbyNodesRouter());
-  app.use("/route", createRouteRouter(environment));
-  app.use("/api/auth", createAuthRouter(environment))
-  app.use(errorHandler);;
+  app.use("/api/auth", createAuthRouter(environment));
+  app.use("/api/routes", createRouteRouter(dependencies.routeController));
+  app.use(errorHandler);
 
   return app;
 }
