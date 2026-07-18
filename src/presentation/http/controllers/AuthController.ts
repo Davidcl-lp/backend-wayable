@@ -1,0 +1,142 @@
+import { NextFunction, Request, Response } from "express";
+import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
+import { GetCurrentUserService } from "../../../application/services/GetCurrentUserService.js";
+import { LoginUserService } from "../../../application/services/LoginUserService.js";
+import { LogoutSessionService } from "../../../application/services/LogoutSessionService.js";
+import { RefreshSessionService } from "../../../application/services/RefreshSessionService.js";
+import { RegisterUserService } from "../../../application/services/RegisterUserService.js";
+import { AuthenticationResult } from "../../../application/services/AuthenticationResult.js";
+import { PublicUserAccount } from "../../../domain/models/UserAccount.js";
+import {
+  AuthenticationResponse,
+  AuthenticatedUserResponse,
+  LoginBody,
+  loginBodySchema,
+  RegisterBody,
+  registerBodySchema,
+} from "../schemas/authSchemas.js";
+import { RefreshTokenCookieManager } from "../security/RefreshTokenCookieManager.js";
+
+export class AuthController {
+  public constructor(
+    private readonly registerUserService: RegisterUserService,
+    private readonly loginUserService: LoginUserService,
+    private readonly refreshSessionService: RefreshSessionService,
+    private readonly logoutSessionService: LogoutSessionService,
+    private readonly getCurrentUserService: GetCurrentUserService,
+    private readonly refreshTokenCookieManager: RefreshTokenCookieManager,
+  ) {}
+
+  public register = async (
+    request: Request,
+    response: Response<AuthenticationResponse>,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const body: RegisterBody = registerBodySchema.parse(request.body);
+      const result = await this.registerUserService.execute(body);
+      this.sendAuthenticationResult(response, result, 201);
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public login = async (
+    request: Request,
+    response: Response<AuthenticationResponse>,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const body: LoginBody = loginBodySchema.parse(request.body);
+      const result = await this.loginUserService.execute(body);
+      this.sendAuthenticationResult(response, result, 200);
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public refresh = async (
+    request: Request,
+    response: Response<AuthenticationResponse>,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const refreshToken = this.refreshTokenCookieManager.read(request);
+
+      if (refreshToken === undefined) {
+        throw new AuthenticationError("Refresh token missing");
+      }
+
+      const result = await this.refreshSessionService.execute({
+        refreshToken,
+      });
+      this.sendAuthenticationResult(response, result, 200);
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public logout = async (
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      await this.logoutSessionService.execute(
+        this.refreshTokenCookieManager.read(request),
+      );
+      this.refreshTokenCookieManager.clear(response);
+      response.status(204).send();
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public getCurrentUser = async (
+    request: Request,
+    response: Response<AuthenticatedUserResponse>,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const user = await this.getCurrentUserService.execute(
+        this.getAuthenticatedUserId(request),
+      );
+      response.status(200).json(this.toUserResponse(user));
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  private sendAuthenticationResult(
+    response: Response<AuthenticationResponse>,
+    result: AuthenticationResult,
+    statusCode: 200 | 201,
+  ): void {
+    this.refreshTokenCookieManager.write(
+      response,
+      result.refreshToken,
+      result.refreshTokenExpiresAt,
+    );
+    response.status(statusCode).json({
+      user: this.toUserResponse(result.user),
+      accessToken: result.accessToken,
+      accessTokenExpiresAt: result.accessTokenExpiresAt.toISOString(),
+    });
+  }
+
+  private toUserResponse(user: PublicUserAccount): AuthenticatedUserResponse {
+    return {
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+    };
+  }
+
+  private getAuthenticatedUserId(request: Request): string {
+    if (request.authentication === undefined) {
+      throw new AuthenticationError();
+    }
+
+    return request.authentication.userId;
+  }
+}

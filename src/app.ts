@@ -34,7 +34,13 @@ export function createApp(
       response.status(200).json({ status: "ok" });
     },
   );
-  app.use("/api/auth", createAuthRouter(environment));
+  app.use(
+    "/api/auth",
+    createAuthRouter(
+      dependencies.authController,
+      dependencies.authenticationMiddleware,
+    ),
+  );
   app.use("/api/routes", createRouteRouter(dependencies.routeController));
   app.use(errorHandler);
 

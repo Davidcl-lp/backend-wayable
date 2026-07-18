@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { AddressInfo } from "node:net";
 import { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ describe("GET /health", (): void => {
   let baseUrl: string;
 
   beforeAll(async (): Promise<void> => {
-    const environment: Environment = new EnvironmentLoader().load({ NODE_ENV: "test" });
+    const environment: Environment = new EnvironmentLoader().load({ ...process.env, NODE_ENV: "test" });
     server = createApp(environment, createApplicationDependencies(environment)).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);

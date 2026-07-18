@@ -1,6 +1,7 @@
 import { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
 import { StreetNetworkUnavailableError } from "../../../application/errors/StreetNetworkUnavailableError.js";
+import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
 
 export interface ErrorResponseBody {
   readonly error: string;
@@ -29,6 +30,11 @@ export const errorHandler: ErrorRequestHandler<
 
   if (error instanceof StreetNetworkUnavailableError) {
     response.status(503).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof AuthenticationError) {
+    response.status(401).json({ error: error.message });
     return;
   }
 
