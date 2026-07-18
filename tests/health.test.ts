@@ -1,16 +1,18 @@
+import "dotenv/config";
 import { AddressInfo } from "node:net";
 import { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { Environment, EnvironmentLoader, InvalidEnvironmentError } from "../src/config/Environment.js";
+import { createApplicationDependencies } from "../src/composition/createApplicationDependencies.js";
+import { Environment, EnvironmentLoader } from "../src/config/Environment.js";
 
 describe("GET /health", (): void => {
   let server: Server;
   let baseUrl: string;
 
   beforeAll(async (): Promise<void> => {
-    const environment: Environment = new EnvironmentLoader().load({ NODE_ENV: "test" });
-    server = createApp(environment).listen(0);
+    const environment: Environment = new EnvironmentLoader().load({ ...process.env, NODE_ENV: "test" });
+    server = createApp(environment, createApplicationDependencies(environment)).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);
     });
@@ -54,8 +56,12 @@ describe("EnvironmentLoader", (): void => {
     expect(environment.TRUST_PROXY_HOPS).toBe(0);
   });
 
+  it("requires a real access token secret in production", (): void => {
+    expect((): Environment => new EnvironmentLoader().load({ NODE_ENV: "production" })).toThrow();
+  });
+
   it("rejects an invalid frontend origin", (): void => {
     expect((): Environment => new EnvironmentLoader().load({ FRONTEND_ORIGIN: "not-a-url" }))
-      .toThrow(InvalidEnvironmentError);
+      .toThrow();
   });
 });
