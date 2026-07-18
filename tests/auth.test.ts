@@ -48,6 +48,12 @@ describe("auth", (): void => {
     expect(typeof body.accessToken).toBe("string");
   });
 
+  it("rejects an email that is already registered", async (): Promise<void> => {
+    const response = await post("register", { email: "ana@example.com", displayName: "Ana", password: "password123" });
+
+    expect(response.status).toBe(409);
+  });
+
   it("rejects a short password", async (): Promise<void> => {
     const response = await post("register", { email: "luis@example.com", displayName: "Luis", password: "123" });
 

@@ -2,6 +2,7 @@ import { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
 import { StreetNetworkUnavailableError } from "../../../application/errors/StreetNetworkUnavailableError.js";
 import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
+import { EmailAlreadyRegisteredError } from "../../../application/errors/EmailAlreadyRegisteredError.js";
 
 export interface ErrorResponseBody {
   readonly error: string;
@@ -35,6 +36,11 @@ export const errorHandler: ErrorRequestHandler<
 
   if (error instanceof AuthenticationError) {
     response.status(401).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof EmailAlreadyRegisteredError) {
+    response.status(409).json({ error: error.message });
     return;
   }
 
