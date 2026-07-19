@@ -5,7 +5,10 @@ import { LoginUserService } from "../../../application/services/LoginUserService
 import { LogoutSessionService } from "../../../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../../../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../../../application/services/RegisterUserService.js";
-import { AuthenticationResult } from "../../../application/services/AuthenticationResult.js";
+import {
+  AuthenticationContext,
+  AuthenticationResult,
+} from "../../../application/services/AuthenticationResult.js";
 import { PublicUserAccount } from "../../../domain/models/UserAccount.js";
 import {
   AuthenticationResponse,
@@ -34,7 +37,10 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const body: RegisterBody = registerBodySchema.parse(request.body);
-      const result = await this.registerUserService.execute(body);
+      const result = await this.registerUserService.execute({
+        ...body,
+        ...this.getAuthenticationContext(request),
+      });
       this.sendAuthenticationResult(response, result, 201);
     } catch (error: unknown) {
       next(error);
@@ -48,7 +54,10 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const body: LoginBody = loginBodySchema.parse(request.body);
-      const result = await this.loginUserService.execute(body);
+      const result = await this.loginUserService.execute({
+        ...body,
+        ...this.getAuthenticationContext(request),
+      });
       this.sendAuthenticationResult(response, result, 200);
     } catch (error: unknown) {
       next(error);
@@ -69,6 +78,7 @@ export class AuthController {
 
       const result = await this.refreshSessionService.execute({
         refreshToken,
+        ...this.getAuthenticationContext(request),
       });
       this.sendAuthenticationResult(response, result, 200);
     } catch (error: unknown) {
@@ -129,6 +139,15 @@ export class AuthController {
       id: user.id,
       email: user.email,
       displayName: user.displayName,
+    };
+  }
+
+  private getAuthenticationContext(request: Request): AuthenticationContext {
+    const userAgent = request.header("user-agent");
+    const ipAddress = request.ip;
+    return {
+      ...(userAgent === undefined ? {} : { userAgent }),
+      ...(ipAddress === undefined ? {} : { ipAddress }),
     };
   }
 

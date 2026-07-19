@@ -1,10 +1,13 @@
 import { AuthenticationError } from "../errors/AuthenticationError.js";
 import { UserAccountRepository } from "../repositories/UserAccountRepository.js";
 import { PasswordHasher } from "../security/PasswordHasher.js";
-import { AuthenticationResult } from "./AuthenticationResult.js";
+import {
+  AuthenticationContext,
+  AuthenticationResult,
+} from "./AuthenticationResult.js";
 import { SessionIssuer } from "./SessionIssuer.js";
 
-export interface LoginUserRequest {
+export interface LoginUserRequest extends AuthenticationContext {
   readonly email: string;
   readonly password: string;
 }
@@ -23,6 +26,7 @@ export class LoginUserService {
     const user = await this.userAccountRepository.findByEmail(normalizedEmail);
 
     if (user === null) {
+      await this.passwordHasher.hash(request.password);
       throw new AuthenticationError("Invalid email or password");
     }
 
@@ -35,6 +39,6 @@ export class LoginUserService {
       throw new AuthenticationError("Invalid email or password");
     }
 
-    return this.sessionIssuer.issue(user);
+    return this.sessionIssuer.issue(user, request);
   }
 }

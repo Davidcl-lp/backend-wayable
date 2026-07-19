@@ -1,8 +1,10 @@
 import { AuthSessionRepository } from "../repositories/AuthSessionRepository.js";
+import { RefreshTokenProvider } from "../security/RefreshTokenProvider.js";
 
 export class LogoutSessionService {
   public constructor(
     private readonly authSessionRepository: AuthSessionRepository,
+    private readonly refreshTokenProvider: RefreshTokenProvider,
   ) {}
 
   public async execute(refreshToken: string | undefined): Promise<void> {
@@ -10,6 +12,9 @@ export class LogoutSessionService {
       return;
     }
 
-    await this.authSessionRepository.deleteByRefreshToken(refreshToken);
+    await this.authSessionRepository.revokeByRefreshTokenHash(
+      refreshToken,
+      new Date(),
+    );
   }
 }

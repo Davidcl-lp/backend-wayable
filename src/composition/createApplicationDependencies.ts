@@ -15,6 +15,7 @@ import { PrismaUserAccountRepository } from "../infrastructure/prisma/PrismaUser
 import { ArgonPasswordHasher } from "../infrastructure/security/ArgonPasswordHasher.js";
 import { JoseAccessTokenProvider } from "../infrastructure/security/JoseAccessTokenProvider.js";
 import { SecureRefreshTokenProvider } from "../infrastructure/security/SecureRefreshTokenProvider.js";
+import { UuidIdentifierGenerator } from "../infrastructure/security/UuidIdentifierGenerator.js";
 import { AuthController } from "../presentation/http/controllers/AuthController.js";
 import { RouteController } from "../presentation/http/controllers/RouteController.js";
 import { AuthenticationMiddleware } from "../presentation/http/middleware/AuthenticationMiddleware.js";
@@ -39,10 +40,12 @@ export function createApplicationDependencies(
     environment.ACCESS_TOKEN_SECRET,
     environment.ACCESS_TOKEN_TTL_MINUTES,
   );
+  const refreshTokenProvider = new SecureRefreshTokenProvider();
   const sessionIssuer = new SessionIssuer(
     authSessionRepository,
     accessTokenProvider,
-    new SecureRefreshTokenProvider(),
+    refreshTokenProvider,
+    new UuidIdentifierGenerator(),
     environment.REFRESH_TOKEN_TTL_DAYS,
   );
   const registerUserService = new RegisterUserService(
@@ -58,9 +61,14 @@ export function createApplicationDependencies(
   const refreshSessionService = new RefreshSessionService(
     authSessionRepository,
     userAccountRepository,
-    sessionIssuer,
+    accessTokenProvider,
+    refreshTokenProvider,
+    environment.REFRESH_TOKEN_TTL_DAYS,
   );
-  const logoutSessionService = new LogoutSessionService(authSessionRepository);
+  const logoutSessionService = new LogoutSessionService(
+    authSessionRepository,
+    refreshTokenProvider,
+  );
   const getCurrentUserService = new GetCurrentUserService(userAccountRepository);
   const refreshTokenCookieManager = new RefreshTokenCookieManager(false);
 

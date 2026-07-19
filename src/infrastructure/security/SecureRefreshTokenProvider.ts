@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   IssuedRefreshToken,
   RefreshTokenProvider,
@@ -7,6 +7,10 @@ import {
 export class SecureRefreshTokenProvider implements RefreshTokenProvider {
   public issue(): IssuedRefreshToken {
     const token = randomBytes(48).toString("base64url");
-    return { token };
+    return { token, tokenHash: this.hash(token) };
+  }
+
+  public hash(token: string): string {
+    return createHash("sha256").update(token).digest("hex");
   }
 }

@@ -1,10 +1,13 @@
 import { EmailAlreadyRegisteredError } from "../errors/EmailAlreadyRegisteredError.js";
 import { UserAccountRepository } from "../repositories/UserAccountRepository.js";
 import { PasswordHasher } from "../security/PasswordHasher.js";
-import { AuthenticationResult } from "./AuthenticationResult.js";
+import {
+  AuthenticationContext,
+  AuthenticationResult,
+} from "./AuthenticationResult.js";
 import { SessionIssuer } from "./SessionIssuer.js";
 
-export interface RegisterUserRequest {
+export interface RegisterUserRequest extends AuthenticationContext {
   readonly email: string;
   readonly displayName: string;
   readonly password: string;
@@ -39,6 +42,6 @@ export class RegisterUserService {
       throw new EmailAlreadyRegisteredError();
     }
 
-    return this.sessionIssuer.issue(user);
+    return this.sessionIssuer.issue(user, request);
   }
 }

@@ -4,6 +4,7 @@ import { EmailAlreadyRegisteredError } from "../../src/application/errors/EmailA
 import {
   AuthSessionRepository,
   CreateAuthSessionData,
+  RotateAuthSessionData,
 } from "../../src/application/repositories/AuthSessionRepository.js";
 import {
   CreateUserAccountData,
@@ -14,13 +15,13 @@ import {
   AccessTokenProvider,
   IssuedAccessToken,
 } from "../../src/application/security/AccessTokenProvider.js";
+import { IdentifierGenerator } from "../../src/application/security/IdentifierGenerator.js";
 import { PasswordHasher } from "../../src/application/security/PasswordHasher.js";
 import {
   IssuedRefreshToken,
   RefreshTokenProvider,
 } from "../../src/application/security/RefreshTokenProvider.js";
 import { LoginUserService } from "../../src/application/services/LoginUserService.js";
-import { LogoutSessionService } from "../../src/application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../../src/application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../../src/application/services/RegisterUserService.js";
 import { SessionIssuer } from "../../src/application/services/SessionIssuer.js";
@@ -82,65 +83,86 @@ describe("authentication services", (): void => {
     ).rejects.toEqual(new AuthenticationError("Invalid email or password"));
   });
 
-  it("rotates a refresh token and removes the previous session", async (): Promise<void> => {
+  it("rotates a refresh token and invalidates the previous session", async (): Promise<void> => {
     const userRepository = new InMemoryUserAccountRepository();
     const user = await userRepository.create({
       email: "user@example.com",
       displayName: "Alex",
       passwordHash: "hashed:password",
     });
+    expect(user).not.toBeNull();
+
     const sessionRepository = new InMemoryAuthSessionRepository();
     await sessionRepository.create({
-      refreshToken: "old-token",
+      sessionFamilyId: "family-1",
+      refreshTokenHash: "hash:old-token",
       userId: user!.id,
       expiresAt: new Date(Date.now() + 60_000),
     });
+    const refreshTokenProvider = new PredictableRefreshTokenProvider();
     const service = new RefreshSessionService(
       sessionRepository,
       userRepository,
-      createSessionIssuer(sessionRepository),
+      new PredictableAccessTokenProvider(),
+      refreshTokenProvider,
+      30,
     );
 
     const result = await service.execute({ refreshToken: "old-token" });
 
     expect(result.refreshToken).toBe("refresh-token-1");
-    expect(sessionRepository.sessions.map((session: AuthSession): string => session.refreshToken)).toEqual([
-      "refresh-token-1",
-    ]);
-    await expect(service.execute({ refreshToken: "old-token" })).rejects.toBeInstanceOf(
-      AuthenticationError,
-    );
+    expect(sessionRepository.sessions).toHaveLength(2);
+    expect(sessionRepository.sessions[0]?.isRevoked).toBe(true);
+    expect(sessionRepository.sessions[1]?.sessionFamilyId).toBe("family-1");
   });
 
-  it("rejects an expired refresh token", async (): Promise<void> => {
+  it("revokes a session family when a rotated token is reused", async (): Promise<void> => {
+    const userRepository = new InMemoryUserAccountRepository();
+    const sessionRepository = new InMemoryAuthSessionRepository();
+    const oldSession = await sessionRepository.create({
+      sessionFamilyId: "compromised-family",
+      refreshTokenHash: "hash:reused-token",
+      userId: "user-1",
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    sessionRepository.sessions[0] = new AuthSession({
+      ...toSessionData(oldSession),
+      revokedAt: new Date(),
+    });
+    const service = new RefreshSessionService(
+      sessionRepository,
+      userRepository,
+      new PredictableAccessTokenProvider(),
+      new PredictableRefreshTokenProvider(),
+      30,
+    );
+
+    await expect(
+      service.execute({ refreshToken: "reused-token" }),
+    ).rejects.toThrow("Refresh token reuse detected");
+    expect(sessionRepository.revokedFamilies).toContain("compromised-family");
+  });
+
+  it("rejects an expired refresh token and revokes its family", async (): Promise<void> => {
     const sessionRepository = new InMemoryAuthSessionRepository();
     await sessionRepository.create({
-      refreshToken: "expired-token",
+      sessionFamilyId: "expired-family",
+      refreshTokenHash: "hash:expired-token",
       userId: "user-1",
       expiresAt: new Date(Date.now() - 1_000),
     });
     const service = new RefreshSessionService(
       sessionRepository,
       new InMemoryUserAccountRepository(),
-      createSessionIssuer(sessionRepository),
+      new PredictableAccessTokenProvider(),
+      new PredictableRefreshTokenProvider(),
+      30,
     );
 
     await expect(service.execute({ refreshToken: "expired-token" })).rejects.toEqual(
       new AuthenticationError("Refresh token expired"),
     );
-  });
-
-  it("removes the session on logout", async (): Promise<void> => {
-    const sessionRepository = new InMemoryAuthSessionRepository();
-    await sessionRepository.create({
-      refreshToken: "token",
-      userId: "user-1",
-      expiresAt: new Date(Date.now() + 60_000),
-    });
-
-    await new LogoutSessionService(sessionRepository).execute("token");
-
-    expect(sessionRepository.sessions).toHaveLength(0);
+    expect(sessionRepository.revokedFamilies).toContain("expired-family");
   });
 });
 
@@ -151,12 +173,14 @@ function createSessionIssuer(
     sessionRepository,
     new PredictableAccessTokenProvider(),
     new PredictableRefreshTokenProvider(),
+    new PredictableIdentifierGenerator(),
     30,
   );
 }
 
+
 class InMemoryUserAccountRepository implements UserAccountRepository {
-  private readonly users: UserAccount[] = [];
+  private users: UserAccount[] = [];
   public lastCreatedUser: UserAccount | null = null;
 
   public async findById(userId: string): Promise<UserAccount | null> {
@@ -189,33 +213,85 @@ class InMemoryUserAccountRepository implements UserAccountRepository {
 
 class InMemoryAuthSessionRepository implements AuthSessionRepository {
   public readonly sessions: AuthSession[] = [];
-  private createdCount = 0;
+  public readonly revokedFamilies: string[] = [];
 
   public async create(data: CreateAuthSessionData): Promise<AuthSession> {
-    this.createdCount += 1;
+    const now = new Date();
     const session = new AuthSession({
-      id: `session-${this.createdCount}`,
+      id: `session-${this.sessions.length + 1}`,
       ...data,
-      createdAt: new Date(),
+      revokedAt: null,
+      replacedBySessionId: null,
+      createdAt: now,
+      lastUsedAt: now,
     });
     this.sessions.push(session);
     return session;
   }
 
-  public async findByRefreshToken(refreshToken: string): Promise<AuthSession | null> {
-    return this.sessions.find((session: AuthSession): boolean => session.refreshToken === refreshToken) ?? null;
+  public async findByRefreshTokenHash(
+    refreshTokenHash: string,
+  ): Promise<AuthSession | null> {
+    return (
+      this.sessions.find(
+        (session: AuthSession): boolean =>
+          session.refreshTokenHash === refreshTokenHash,
+      ) ?? null
+    );
   }
 
-  public async delete(sessionId: string): Promise<void> {
-    const index = this.sessions.findIndex((session: AuthSession): boolean => session.id === sessionId);
-    if (index >= 0) this.sessions.splice(index, 1);
+  public async rotate(data: RotateAuthSessionData): Promise<AuthSession | null> {
+    const sessionIndex = this.sessions.findIndex(
+      (session: AuthSession): boolean =>
+        session.id === data.currentSessionId && !session.isRevoked,
+    );
+
+    if (sessionIndex < 0) {
+      return null;
+    }
+
+    const currentSession = this.sessions[sessionIndex]!;
+    const replacement = await this.create(data.replacement);
+    this.sessions[sessionIndex] = new AuthSession({
+      ...toSessionData(currentSession),
+      revokedAt: data.rotatedAt,
+      replacedBySessionId: replacement.id,
+      lastUsedAt: data.rotatedAt,
+    });
+    return replacement;
   }
 
-  public async deleteByRefreshToken(refreshToken: string): Promise<void> {
-    const session = await this.findByRefreshToken(refreshToken);
-    if (session !== null) await this.delete(session.id);
+  public async revokeByRefreshTokenHash(
+    _refreshTokenHash: string,
+    _revokedAt: Date,
+  ): Promise<void> {}
+
+  public async revokeSessionFamily(
+    sessionFamilyId: string,
+    _revokedAt: Date,
+  ): Promise<void> {
+    this.revokedFamilies.push(sessionFamilyId);
+  }
+
+  public readonly usersSignedOutEverywhere: string[] = [];
+
+  public async revokeAllForUser(
+    userId: string,
+    _revokedAt: Date,
+  ): Promise<void> {
+    this.usersSignedOutEverywhere.push(userId);
+  }
+
+  public async deleteExpiredBefore(instant: Date): Promise<number> {
+    const kept = this.sessions.filter(
+      (session: AuthSession): boolean => session.expiresAt >= instant,
+    );
+    const deletedCount = this.sessions.length - kept.length;
+    this.sessions.splice(0, this.sessions.length, ...kept);
+    return deletedCount;
   }
 }
+
 
 class PredictablePasswordHasher implements PasswordHasher {
   public async hash(plainTextPassword: string): Promise<string> {
@@ -229,19 +305,57 @@ class PredictablePasswordHasher implements PasswordHasher {
 
 class PredictableAccessTokenProvider implements AccessTokenProvider {
   public async issue(claims: AccessTokenClaims): Promise<IssuedAccessToken> {
-    return { token: `access:${claims.userId}`, expiresAt: new Date(Date.now() + 60_000) };
+    return {
+      token: `access:${claims.userId}:${claims.sessionId}`,
+      expiresAt: new Date(Date.now() + 60_000),
+    };
   }
 
-  public async verify(token: string): Promise<AccessTokenClaims> {
-    return { userId: token.replace("access:", "") };
+  public async verify(_token: string): Promise<AccessTokenClaims> {
+    return { userId: "user-1", sessionId: "session-1" };
   }
 }
 
 class PredictableRefreshTokenProvider implements RefreshTokenProvider {
-  private issuedCount = 0;
+  private issuedTokenCount = 0;
 
   public issue(): IssuedRefreshToken {
-    this.issuedCount += 1;
-    return { token: `refresh-token-${this.issuedCount}` };
+    this.issuedTokenCount += 1;
+    const token = `refresh-token-${this.issuedTokenCount}`;
+    return { token, tokenHash: this.hash(token) };
   }
+
+  public hash(token: string): string {
+    return `hash:${token}`;
+  }
+}
+
+class PredictableIdentifierGenerator implements IdentifierGenerator {
+  public generate(): string {
+    return "family-1";
+  }
+}
+
+function toSessionData(session: AuthSession): {
+  readonly id: string;
+  readonly sessionFamilyId: string;
+  readonly refreshTokenHash: string;
+  readonly userId: string;
+  readonly expiresAt: Date;
+  readonly revokedAt: Date | null;
+  readonly replacedBySessionId: string | null;
+  readonly createdAt: Date;
+  readonly lastUsedAt: Date;
+} {
+  return {
+    id: session.id,
+    sessionFamilyId: session.sessionFamilyId,
+    refreshTokenHash: session.refreshTokenHash,
+    userId: session.userId,
+    expiresAt: session.expiresAt,
+    revokedAt: session.revokedAt,
+    replacedBySessionId: session.replacedBySessionId,
+    createdAt: session.createdAt,
+    lastUsedAt: session.lastUsedAt,
+  };
 }

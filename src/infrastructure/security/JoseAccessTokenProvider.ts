@@ -7,6 +7,7 @@ import {
 } from "../../application/security/AccessTokenProvider.js";
 
 interface JoseAccessTokenPayload {
+  readonly sid?: unknown;
   readonly sub?: unknown;
 }
 
@@ -24,7 +25,7 @@ export class JoseAccessTokenProvider implements AccessTokenProvider {
     const expiresAt = new Date(
       Date.now() + this.timeToLiveMinutes * 60 * 1_000,
     );
-    const token = await new SignJWT({})
+    const token = await new SignJWT({ sid: claims.sessionId })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setSubject(claims.userId)
       .setIssuedAt()
@@ -41,12 +42,13 @@ export class JoseAccessTokenProvider implements AccessTokenProvider {
       });
       const payload = verificationResult.payload as JoseAccessTokenPayload;
 
-      if (typeof payload.sub !== "string") {
+      if (typeof payload.sub !== "string" || typeof payload.sid !== "string") {
         throw new AuthenticationError("Invalid access token claims");
       }
 
       return {
         userId: payload.sub,
+        sessionId: payload.sid,
       };
     } catch (error: unknown) {
       if (error instanceof AuthenticationError) {
