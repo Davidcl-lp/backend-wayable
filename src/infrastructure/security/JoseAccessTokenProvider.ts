@@ -17,6 +17,8 @@ export class JoseAccessTokenProvider implements AccessTokenProvider {
   public constructor(
     secret: string,
     private readonly timeToLiveMinutes: number,
+    private readonly issuer: string,
+    private readonly audience: string,
   ) {
     this.secret = new TextEncoder().encode(secret);
   }
@@ -28,6 +30,8 @@ export class JoseAccessTokenProvider implements AccessTokenProvider {
     const token = await new SignJWT({ sid: claims.sessionId })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setSubject(claims.userId)
+      .setIssuer(this.issuer)
+      .setAudience(this.audience)
       .setIssuedAt()
       .setExpirationTime(Math.floor(expiresAt.getTime() / 1_000))
       .sign(this.secret);
@@ -39,6 +43,8 @@ export class JoseAccessTokenProvider implements AccessTokenProvider {
     try {
       const verificationResult = await jwtVerify(token, this.secret, {
         algorithms: ["HS256"],
+        issuer: this.issuer,
+        audience: this.audience,
       });
       const payload = verificationResult.payload as JoseAccessTokenPayload;
 

@@ -39,6 +39,8 @@ export function createApplicationDependencies(
   const accessTokenProvider = new JoseAccessTokenProvider(
     environment.ACCESS_TOKEN_SECRET,
     environment.ACCESS_TOKEN_TTL_MINUTES,
+    environment.TOKEN_ISSUER,
+    environment.TOKEN_AUDIENCE,
   );
   const refreshTokenProvider = new SecureRefreshTokenProvider();
   const sessionIssuer = new SessionIssuer(

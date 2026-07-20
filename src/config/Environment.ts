@@ -26,6 +26,8 @@ const environmentSchema = z
     .default(developmentAccessTokenSecret),
   ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  TOKEN_ISSUER: z.string().min(1).default("wayable-api"),
+  TOKEN_AUDIENCE: z.string().min(1).default("wayable-web"),
   })
   .superRefine((environment, context): void => {
     if (
