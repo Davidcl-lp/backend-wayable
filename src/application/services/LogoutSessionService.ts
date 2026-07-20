@@ -13,7 +13,7 @@ export class LogoutSessionService {
     }
 
     await this.authSessionRepository.revokeByRefreshTokenHash(
-      refreshToken,
+      this.refreshTokenProvider.hash(refreshToken),
       new Date(),
     );
   }
