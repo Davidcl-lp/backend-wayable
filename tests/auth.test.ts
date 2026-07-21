@@ -96,6 +96,17 @@ describe("auth", (): void => {
     expect(response.status).toBe(401);
   });
 
+  it("closes the whole session when a used refresh cookie comes back", async (): Promise<void> => {
+    const login = await post("login", { email: "ana@example.com", password: "password123" });
+    const firstCookie = login.headers.get("set-cookie")!.split(";")[0]!;
+    const refreshed = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: firstCookie } });
+    const secondCookie = refreshed.headers.get("set-cookie")!.split(";")[0]!;
+    await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: firstCookie } });
+    const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: secondCookie } });
+
+    expect(response.status).toBe(401);
+  });
+
   it("logs out of every device", async (): Promise<void> => {
     const phone = await post("login", { email: "ana@example.com", password: "password123" });
     const laptop = await post("login", { email: "ana@example.com", password: "password123" });
