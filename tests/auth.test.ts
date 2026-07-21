@@ -96,6 +96,21 @@ describe("auth", (): void => {
     expect(response.status).toBe(401);
   });
 
+  it("logs out of every device", async (): Promise<void> => {
+    const phone = await post("login", { email: "ana@example.com", password: "password123" });
+    const laptop = await post("login", { email: "ana@example.com", password: "password123" });
+    const phoneCookie = phone.headers.get("set-cookie")!.split(";")[0]!;
+    const { accessToken } = await laptop.json();
+    const logout = await fetch(`${baseUrl}/api/auth/logout-all`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: phoneCookie } });
+
+    expect(logout.status).toBe(204);
+    expect(response.status).toBe(401);
+  });
+
   it("logs out and the refresh cookie stops working", async (): Promise<void> => {
     const login = await post("login", { email: "ana@example.com", password: "password123" });
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;

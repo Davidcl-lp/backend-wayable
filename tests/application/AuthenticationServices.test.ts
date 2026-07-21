@@ -22,6 +22,7 @@ import {
   RefreshTokenProvider,
 } from "../../src/application/security/RefreshTokenProvider.js";
 import { LoginUserService } from "../../src/application/services/LoginUserService.js";
+import { LogoutAllSessionsService } from "../../src/application/services/LogoutAllSessionsService.js";
 import { RefreshSessionService } from "../../src/application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../../src/application/services/RegisterUserService.js";
 import { SessionIssuer } from "../../src/application/services/SessionIssuer.js";
@@ -163,6 +164,14 @@ describe("authentication services", (): void => {
       new AuthenticationError("Refresh token expired"),
     );
     expect(sessionRepository.revokedFamilies).toContain("expired-family");
+  });
+
+  it("signs a person out of every device", async (): Promise<void> => {
+    const sessionRepository = new InMemoryAuthSessionRepository();
+
+    await new LogoutAllSessionsService(sessionRepository).execute("user-1");
+
+    expect(sessionRepository.usersSignedOutEverywhere).toEqual(["user-1"]);
   });
 });
 

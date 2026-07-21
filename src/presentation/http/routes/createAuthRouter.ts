@@ -12,6 +12,11 @@ export function createAuthRouter(
   router.post("/login", authController.login);
   router.post("/refresh", authController.refresh);
   router.post("/logout", authController.logout);
+  router.post(
+    "/logout-all",
+    authenticationMiddleware.handle,
+    authController.logoutAll,
+  );
   router.get(
     "/me",
     authenticationMiddleware.handle,

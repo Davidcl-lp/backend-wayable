@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
 import { GetCurrentUserService } from "../../../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../../../application/services/LoginUserService.js";
+import { LogoutAllSessionsService } from "../../../application/services/LogoutAllSessionsService.js";
 import { LogoutSessionService } from "../../../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../../../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../../../application/services/RegisterUserService.js";
@@ -26,6 +27,7 @@ export class AuthController {
     private readonly loginUserService: LoginUserService,
     private readonly refreshSessionService: RefreshSessionService,
     private readonly logoutSessionService: LogoutSessionService,
+    private readonly logoutAllSessionsService: LogoutAllSessionsService,
     private readonly getCurrentUserService: GetCurrentUserService,
     private readonly refreshTokenCookieManager: RefreshTokenCookieManager,
   ) {}
@@ -95,6 +97,21 @@ export class AuthController {
       await this.logoutSessionService.execute(
         this.refreshTokenCookieManager.read(request),
       );
+      this.refreshTokenCookieManager.clear(response);
+      response.status(204).send();
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public logoutAll = async (
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const userId = this.getAuthenticatedUserId(request);
+      await this.logoutAllSessionsService.execute(userId);
       this.refreshTokenCookieManager.clear(response);
       response.status(204).send();
     } catch (error: unknown) {

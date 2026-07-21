@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { GetCurrentUserService } from "../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../application/services/LoginUserService.js";
+import { LogoutAllSessionsService } from "../application/services/LogoutAllSessionsService.js";
 import { LogoutSessionService } from "../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../application/services/RegisterUserService.js";
@@ -71,6 +72,9 @@ export function createApplicationDependencies(
     authSessionRepository,
     refreshTokenProvider,
   );
+  const logoutAllSessionsService = new LogoutAllSessionsService(
+    authSessionRepository,
+  );
   const getCurrentUserService = new GetCurrentUserService(userAccountRepository);
   const refreshTokenCookieManager = new RefreshTokenCookieManager(false);
 
@@ -91,6 +95,7 @@ export function createApplicationDependencies(
       loginUserService,
       refreshSessionService,
       logoutSessionService,
+      logoutAllSessionsService,
       getCurrentUserService,
       refreshTokenCookieManager,
     ),
