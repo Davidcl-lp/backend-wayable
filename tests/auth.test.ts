@@ -39,7 +39,7 @@ describe("auth", (): void => {
   }
 
   it("registers a user and does not return the password", async (): Promise<void> => {
-    const response = await post("register", { email: "Ana@Example.com", displayName: "Ana", password: "password123" });
+    const response = await post("register", { email: "Ana@Example.com", displayName: "Ana", password: "password-1234" });
     const body = await response.json();
 
     expect(response.status).toBe(201);
@@ -49,7 +49,7 @@ describe("auth", (): void => {
   });
 
   it("rejects an email that is already registered", async (): Promise<void> => {
-    const response = await post("register", { email: "ana@example.com", displayName: "Ana", password: "password123" });
+    const response = await post("register", { email: "ana@example.com", displayName: "Ana", password: "password-1234" });
 
     expect(response.status).toBe(409);
   });
@@ -61,14 +61,14 @@ describe("auth", (): void => {
   });
 
   it("logs in with the right password", async (): Promise<void> => {
-    const response = await post("login", { email: "ana@example.com", password: "password123" });
+    const response = await post("login", { email: "ana@example.com", password: "password-1234" });
 
     expect(response.status).toBe(200);
     expect((await response.json()).user.displayName).toBe("Ana");
   });
 
   it("returns the current user with the access token", async (): Promise<void> => {
-    const login = await (await post("login", { email: "ana@example.com", password: "password123" })).json();
+    const login = await (await post("login", { email: "ana@example.com", password: "password-1234" })).json();
     const response = await fetch(`${baseUrl}/api/auth/me`, {
       headers: { Authorization: `Bearer ${login.accessToken}` },
     });
@@ -78,7 +78,7 @@ describe("auth", (): void => {
   });
 
   it("gives a new access token with the refresh cookie", async (): Promise<void> => {
-    const login = await post("login", { email: "ana@example.com", password: "password123" });
+    const login = await post("login", { email: "ana@example.com", password: "password-1234" });
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
     const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: cookie } });
 
@@ -88,7 +88,7 @@ describe("auth", (): void => {
   });
 
   it("does not accept the same refresh cookie twice", async (): Promise<void> => {
-    const login = await post("login", { email: "ana@example.com", password: "password123" });
+    const login = await post("login", { email: "ana@example.com", password: "password-1234" });
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
     await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: cookie } });
     const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: cookie } });
@@ -97,7 +97,7 @@ describe("auth", (): void => {
   });
 
   it("closes the whole session when a used refresh cookie comes back", async (): Promise<void> => {
-    const login = await post("login", { email: "ana@example.com", password: "password123" });
+    const login = await post("login", { email: "ana@example.com", password: "password-1234" });
     const firstCookie = login.headers.get("set-cookie")!.split(";")[0]!;
     const refreshed = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: firstCookie } });
     const secondCookie = refreshed.headers.get("set-cookie")!.split(";")[0]!;
@@ -108,8 +108,8 @@ describe("auth", (): void => {
   });
 
   it("logs out of every device", async (): Promise<void> => {
-    const phone = await post("login", { email: "ana@example.com", password: "password123" });
-    const laptop = await post("login", { email: "ana@example.com", password: "password123" });
+    const phone = await post("login", { email: "ana@example.com", password: "password-1234" });
+    const laptop = await post("login", { email: "ana@example.com", password: "password-1234" });
     const phoneCookie = phone.headers.get("set-cookie")!.split(";")[0]!;
     const { accessToken } = await laptop.json();
     const logout = await fetch(`${baseUrl}/api/auth/logout-all`, {
@@ -123,7 +123,7 @@ describe("auth", (): void => {
   });
 
   it("logs out and the refresh cookie stops working", async (): Promise<void> => {
-    const login = await post("login", { email: "ana@example.com", password: "password123" });
+    const login = await post("login", { email: "ana@example.com", password: "password-1234" });
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
     const logout = await fetch(`${baseUrl}/api/auth/logout`, { method: "POST", headers: { Cookie: cookie } });
     const response = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: { Cookie: cookie } });
