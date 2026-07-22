@@ -76,7 +76,11 @@ export function createApplicationDependencies(
     authSessionRepository,
   );
   const getCurrentUserService = new GetCurrentUserService(userAccountRepository);
-  const refreshTokenCookieManager = new RefreshTokenCookieManager(false);
+  const refreshTokenCookieManager = new RefreshTokenCookieManager(
+    environment.COOKIE_SECURE === undefined
+      ? environment.NODE_ENV === "production"
+      : environment.COOKIE_SECURE === "true",
+  );
 
   const streetNetworkRepository = new OverpassStreetNetworkRepository(
     environment.OVERPASS_API_URL,

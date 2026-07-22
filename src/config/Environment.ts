@@ -10,6 +10,10 @@ const environmentSchema = z
     .default("development"),
   PORT: z.coerce.number().int().positive().default(8000),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  COOKIE_SECURE: z.preprocess(
+    (value: unknown): unknown => value === "" ? undefined : value,
+    z.enum(["true", "false"]).optional(),
+  ),
   FRONTEND_ORIGIN: z.string().url().default("http://localhost:3000"),
   OVERPASS_API_URL: z
     .string()
