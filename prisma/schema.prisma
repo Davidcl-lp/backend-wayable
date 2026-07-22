@@ -18,10 +18,20 @@ model User {
 }
 
 model AuthSession {
-  id           String   @id @default(cuid())
-  refreshToken String   @unique
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
+  id                  String    @id @default(cuid())
+  sessionFamilyId     String
+  refreshTokenHash    String    @unique
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  replacedBySessionId String?
+  userAgent           String?
+  ipAddress           String?
+  createdAt           DateTime  @default(now())
+  lastUsedAt          DateTime  @default(now())
+
+  @@index([userId])
+  @@index([sessionFamilyId])
+  @@index([expiresAt])
 }

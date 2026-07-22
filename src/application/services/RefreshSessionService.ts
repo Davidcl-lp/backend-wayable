@@ -1,10 +1,14 @@
 import { AuthenticationError } from "../errors/AuthenticationError.js";
 import { AuthSessionRepository } from "../repositories/AuthSessionRepository.js";
 import { UserAccountRepository } from "../repositories/UserAccountRepository.js";
-import { AuthenticationResult } from "./AuthenticationResult.js";
-import { SessionIssuer } from "./SessionIssuer.js";
+import { AccessTokenProvider } from "../security/AccessTokenProvider.js";
+import { RefreshTokenProvider } from "../security/RefreshTokenProvider.js";
+import {
+  AuthenticationContext,
+  AuthenticationResult,
+} from "./AuthenticationResult.js";
 
-export interface RefreshSessionRequest {
+export interface RefreshSessionRequest extends AuthenticationContext {
   readonly refreshToken: string;
 }
 
@@ -12,23 +16,38 @@ export class RefreshSessionService {
   public constructor(
     private readonly authSessionRepository: AuthSessionRepository,
     private readonly userAccountRepository: UserAccountRepository,
-    private readonly sessionIssuer: SessionIssuer,
+    private readonly accessTokenProvider: AccessTokenProvider,
+    private readonly refreshTokenProvider: RefreshTokenProvider,
+    private readonly refreshTokenTimeToLiveDays: number,
   ) {}
 
   public async execute(
     request: RefreshSessionRequest,
   ): Promise<AuthenticationResult> {
-    const currentSession = await this.authSessionRepository.findByRefreshToken(
+    const now = new Date();
+    const refreshTokenHash = this.refreshTokenProvider.hash(
       request.refreshToken,
     );
+    const currentSession =
+      await this.authSessionRepository.findByRefreshTokenHash(refreshTokenHash);
 
     if (currentSession === null) {
       throw new AuthenticationError("Invalid refresh token");
     }
 
-    await this.authSessionRepository.delete(currentSession.id);
+    if (currentSession.isRevoked) {
+      await this.authSessionRepository.revokeSessionFamily(
+        currentSession.sessionFamilyId,
+        now,
+      );
+      throw new AuthenticationError("Refresh token reuse detected");
+    }
 
-    if (currentSession.isExpired(new Date())) {
+    if (currentSession.isExpired(now)) {
+      await this.authSessionRepository.revokeSessionFamily(
+        currentSession.sessionFamilyId,
+        now,
+      );
       throw new AuthenticationError("Refresh token expired");
     }
 
@@ -40,6 +59,51 @@ export class RefreshSessionService {
       throw new AuthenticationError("Session user no longer exists");
     }
 
-    return this.sessionIssuer.issue(user);
+    const issuedRefreshToken = this.refreshTokenProvider.issue();
+    const refreshTokenExpiresAt = this.createRefreshTokenExpiration(now);
+    const replacementSession = await this.authSessionRepository.rotate({
+      currentSessionId: currentSession.id,
+      rotatedAt: now,
+      replacement: {
+        sessionFamilyId: currentSession.sessionFamilyId,
+        refreshTokenHash: issuedRefreshToken.tokenHash,
+        userId: currentSession.userId,
+        expiresAt: refreshTokenExpiresAt,
+        ...(request.userAgent === undefined
+          ? {}
+          : { userAgent: request.userAgent }),
+        ...(request.ipAddress === undefined
+          ? {}
+          : { ipAddress: request.ipAddress }),
+      },
+    });
+
+    if (replacementSession === null) {
+      await this.authSessionRepository.revokeSessionFamily(
+        currentSession.sessionFamilyId,
+        now,
+      );
+      throw new AuthenticationError("Refresh token already used");
+    }
+
+    const accessToken = await this.accessTokenProvider.issue({
+      userId: user.id,
+      sessionId: replacementSession.id,
+    });
+
+    return {
+      user: user.toPublicAccount(),
+      accessToken: accessToken.token,
+      accessTokenExpiresAt: accessToken.expiresAt,
+      refreshToken: issuedRefreshToken.token,
+      refreshTokenExpiresAt,
+    };
+  }
+
+  private createRefreshTokenExpiration(now: Date): Date {
+    const millisecondsPerDay = 24 * 60 * 60 * 1_000;
+    return new Date(
+      now.getTime() + this.refreshTokenTimeToLiveDays * millisecondsPerDay,
+    );
   }
 }

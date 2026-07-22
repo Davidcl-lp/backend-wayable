@@ -2,10 +2,14 @@ import { NextFunction, Request, Response } from "express";
 import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
 import { GetCurrentUserService } from "../../../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../../../application/services/LoginUserService.js";
+import { LogoutAllSessionsService } from "../../../application/services/LogoutAllSessionsService.js";
 import { LogoutSessionService } from "../../../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../../../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../../../application/services/RegisterUserService.js";
-import { AuthenticationResult } from "../../../application/services/AuthenticationResult.js";
+import {
+  AuthenticationContext,
+  AuthenticationResult,
+} from "../../../application/services/AuthenticationResult.js";
 import { PublicUserAccount } from "../../../domain/models/UserAccount.js";
 import {
   AuthenticationResponse,
@@ -23,6 +27,7 @@ export class AuthController {
     private readonly loginUserService: LoginUserService,
     private readonly refreshSessionService: RefreshSessionService,
     private readonly logoutSessionService: LogoutSessionService,
+    private readonly logoutAllSessionsService: LogoutAllSessionsService,
     private readonly getCurrentUserService: GetCurrentUserService,
     private readonly refreshTokenCookieManager: RefreshTokenCookieManager,
   ) {}
@@ -34,7 +39,10 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const body: RegisterBody = registerBodySchema.parse(request.body);
-      const result = await this.registerUserService.execute(body);
+      const result = await this.registerUserService.execute({
+        ...body,
+        ...this.getAuthenticationContext(request),
+      });
       this.sendAuthenticationResult(response, result, 201);
     } catch (error: unknown) {
       next(error);
@@ -48,7 +56,10 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const body: LoginBody = loginBodySchema.parse(request.body);
-      const result = await this.loginUserService.execute(body);
+      const result = await this.loginUserService.execute({
+        ...body,
+        ...this.getAuthenticationContext(request),
+      });
       this.sendAuthenticationResult(response, result, 200);
     } catch (error: unknown) {
       next(error);
@@ -69,6 +80,7 @@ export class AuthController {
 
       const result = await this.refreshSessionService.execute({
         refreshToken,
+        ...this.getAuthenticationContext(request),
       });
       this.sendAuthenticationResult(response, result, 200);
     } catch (error: unknown) {
@@ -85,6 +97,21 @@ export class AuthController {
       await this.logoutSessionService.execute(
         this.refreshTokenCookieManager.read(request),
       );
+      this.refreshTokenCookieManager.clear(response);
+      response.status(204).send();
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public logoutAll = async (
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const userId = this.getAuthenticatedUserId(request);
+      await this.logoutAllSessionsService.execute(userId);
       this.refreshTokenCookieManager.clear(response);
       response.status(204).send();
     } catch (error: unknown) {
@@ -129,6 +156,15 @@ export class AuthController {
       id: user.id,
       email: user.email,
       displayName: user.displayName,
+    };
+  }
+
+  private getAuthenticationContext(request: Request): AuthenticationContext {
+    const userAgent = request.header("user-agent");
+    const ipAddress = request.ip;
+    return {
+      ...(userAgent === undefined ? {} : { userAgent }),
+      ...(ipAddress === undefined ? {} : { ipAddress }),
     };
   }
 

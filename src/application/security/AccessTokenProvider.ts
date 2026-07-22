@@ -1,5 +1,6 @@
 export interface AccessTokenClaims {
   readonly userId: string;
+  readonly sessionId: string;
 }
 
 export interface IssuedAccessToken {

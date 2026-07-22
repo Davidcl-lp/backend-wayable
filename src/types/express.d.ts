@@ -3,6 +3,7 @@ declare global {
     interface Request {
       authentication?: {
         readonly userId: string;
+        readonly sessionId: string;
       };
     }
   }

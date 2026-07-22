@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { GetCurrentUserService } from "../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../application/services/LoginUserService.js";
+import { LogoutAllSessionsService } from "../application/services/LogoutAllSessionsService.js";
 import { LogoutSessionService } from "../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../application/services/RegisterUserService.js";
@@ -15,6 +16,7 @@ import { PrismaUserAccountRepository } from "../infrastructure/prisma/PrismaUser
 import { ArgonPasswordHasher } from "../infrastructure/security/ArgonPasswordHasher.js";
 import { JoseAccessTokenProvider } from "../infrastructure/security/JoseAccessTokenProvider.js";
 import { SecureRefreshTokenProvider } from "../infrastructure/security/SecureRefreshTokenProvider.js";
+import { UuidIdentifierGenerator } from "../infrastructure/security/UuidIdentifierGenerator.js";
 import { AuthController } from "../presentation/http/controllers/AuthController.js";
 import { RouteController } from "../presentation/http/controllers/RouteController.js";
 import { AuthenticationMiddleware } from "../presentation/http/middleware/AuthenticationMiddleware.js";
@@ -38,11 +40,15 @@ export function createApplicationDependencies(
   const accessTokenProvider = new JoseAccessTokenProvider(
     environment.ACCESS_TOKEN_SECRET,
     environment.ACCESS_TOKEN_TTL_MINUTES,
+    environment.TOKEN_ISSUER,
+    environment.TOKEN_AUDIENCE,
   );
+  const refreshTokenProvider = new SecureRefreshTokenProvider();
   const sessionIssuer = new SessionIssuer(
     authSessionRepository,
     accessTokenProvider,
-    new SecureRefreshTokenProvider(),
+    refreshTokenProvider,
+    new UuidIdentifierGenerator(),
     environment.REFRESH_TOKEN_TTL_DAYS,
   );
   const registerUserService = new RegisterUserService(
@@ -58,11 +64,23 @@ export function createApplicationDependencies(
   const refreshSessionService = new RefreshSessionService(
     authSessionRepository,
     userAccountRepository,
-    sessionIssuer,
+    accessTokenProvider,
+    refreshTokenProvider,
+    environment.REFRESH_TOKEN_TTL_DAYS,
   );
-  const logoutSessionService = new LogoutSessionService(authSessionRepository);
+  const logoutSessionService = new LogoutSessionService(
+    authSessionRepository,
+    refreshTokenProvider,
+  );
+  const logoutAllSessionsService = new LogoutAllSessionsService(
+    authSessionRepository,
+  );
   const getCurrentUserService = new GetCurrentUserService(userAccountRepository);
-  const refreshTokenCookieManager = new RefreshTokenCookieManager(false);
+  const refreshTokenCookieManager = new RefreshTokenCookieManager(
+    environment.COOKIE_SECURE === undefined
+      ? environment.NODE_ENV === "production"
+      : environment.COOKIE_SECURE === "true",
+  );
 
   const streetNetworkRepository = new OverpassStreetNetworkRepository(
     environment.OVERPASS_API_URL,
@@ -81,6 +99,7 @@ export function createApplicationDependencies(
       loginUserService,
       refreshSessionService,
       logoutSessionService,
+      logoutAllSessionsService,
       getCurrentUserService,
       refreshTokenCookieManager,
     ),
