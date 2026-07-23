@@ -26,6 +26,8 @@ import { LogoutAllSessionsService } from "../../src/application/services/LogoutA
 import { RefreshSessionService } from "../../src/application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../../src/application/services/RegisterUserService.js";
 import { SessionIssuer } from "../../src/application/services/SessionIssuer.js";
+import { UpdateAccessibilityProfileService } from "../../src/application/services/UpdateAccessibilityProfileService.js";
+import { AccessibilityProfileType } from "../../src/domain/models/AccessibilityProfileType.js";
 import { AuthSession } from "../../src/domain/models/AuthSession.js";
 import { UserAccount } from "../../src/domain/models/UserAccount.js";
 
@@ -43,10 +45,12 @@ describe("authentication services", (): void => {
       email: "  USER@Example.COM ",
       displayName: "  Alex  ",
       password: "a-secure-password",
+      accessibilityProfile: "wheelchair",
     });
 
     expect(result.user.email).toBe("user@example.com");
     expect(result.user.displayName).toBe("Alex");
+    expect(result.user.accessibilityProfile).toBe("wheelchair");
     expect(result.accessToken).toContain(result.user.id);
     expect(result.refreshToken).toBe("refresh-token-1");
     expect(userRepository.lastCreatedUser?.passwordHash).toBe(
@@ -62,10 +66,10 @@ describe("authentication services", (): void => {
       new PredictablePasswordHasher(),
       createSessionIssuer(new InMemoryAuthSessionRepository()),
     );
-    await service.execute({ email: "user@example.com", displayName: "Alex", password: "a-secure-password" });
+    await service.execute({ email: "user@example.com", displayName: "Alex", password: "a-secure-password", accessibilityProfile: null });
 
     await expect(
-      service.execute({ email: "USER@example.com", displayName: "Alex", password: "a-secure-password" }),
+      service.execute({ email: "USER@example.com", displayName: "Alex", password: "a-secure-password", accessibilityProfile: null }),
     ).rejects.toBeInstanceOf(EmailAlreadyRegisteredError);
   });
 
@@ -90,6 +94,7 @@ describe("authentication services", (): void => {
       email: "user@example.com",
       displayName: "Alex",
       passwordHash: "hashed:password",
+      accessibilityProfile: null,
     });
     expect(user).not.toBeNull();
 
@@ -187,6 +192,32 @@ function createSessionIssuer(
   );
 }
 
+describe("accessibility profile", (): void => {
+  it("changes and removes the profile of an account", async (): Promise<void> => {
+    const userRepository = new InMemoryUserAccountRepository();
+    const user = await userRepository.create({
+      email: "user@example.com",
+      displayName: "Alex",
+      passwordHash: "hashed:password",
+      accessibilityProfile: null,
+    });
+    const service = new UpdateAccessibilityProfileService(userRepository);
+
+    const updated = await service.execute({ userId: user!.id, accessibilityProfile: "visual_impairment" });
+    expect(updated.accessibilityProfile).toBe("visual_impairment");
+
+    const removed = await service.execute({ userId: user!.id, accessibilityProfile: null });
+    expect(removed.accessibilityProfile).toBeNull();
+  });
+
+  it("rejects an account that no longer exists", async (): Promise<void> => {
+    const service = new UpdateAccessibilityProfileService(new InMemoryUserAccountRepository());
+
+    await expect(
+      service.execute({ userId: "missing", accessibilityProfile: "wheelchair" }),
+    ).rejects.toBeInstanceOf(AuthenticationError);
+  });
+});
 
 class InMemoryUserAccountRepository implements UserAccountRepository {
   private users: UserAccount[] = [];
@@ -217,6 +248,22 @@ class InMemoryUserAccountRepository implements UserAccountRepository {
     this.users.push(user);
     this.lastCreatedUser = user;
     return user;
+  }
+
+  public async updateAccessibilityProfile(
+    userId: string,
+    accessibilityProfile: AccessibilityProfileType | null,
+  ): Promise<UserAccount | null> {
+    const user = await this.findById(userId);
+    if (user === null) {
+      return null;
+    }
+
+    const updatedUser = new UserAccount({ ...user, accessibilityProfile, updatedAt: new Date() });
+    this.users = this.users.map((current: UserAccount): UserAccount =>
+      current.id === userId ? updatedUser : current,
+    );
+    return updatedUser;
   }
 }
 
