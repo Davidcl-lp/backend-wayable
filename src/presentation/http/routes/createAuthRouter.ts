@@ -30,6 +30,11 @@ export function createAuthRouter(
     authenticationMiddleware.handle,
     authController.getCurrentUser,
   );
+  router.put(
+    "/me/accessibility-profile",
+    authenticationMiddleware.handle,
+    authController.updateAccessibilityProfile,
+  );
 
   return router;
 }
