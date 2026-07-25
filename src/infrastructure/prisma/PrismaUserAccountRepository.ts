@@ -73,6 +73,7 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
   ): Promise<UserAccount | null> {
     try {
       if (accessibilityProfile === null) {
+        await this.prismaClient.userProfile.deleteMany({ where: { userId } });
         return await this.findById(userId);
       }
 
