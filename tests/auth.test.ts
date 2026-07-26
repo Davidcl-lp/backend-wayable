@@ -30,6 +30,14 @@ describe("auth", (): void => {
     });
   });
 
+  async function putProfile(accessToken: string, body: object): Promise<Response> {
+    return fetch(`${baseUrl}/api/auth/me/accessibility-profile`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(body),
+    });
+  }
+
   async function post(path: string, body: object): Promise<Response> {
     return fetch(`${baseUrl}/api/auth/${path}`, {
       method: "POST",
@@ -75,6 +83,42 @@ describe("auth", (): void => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).email).toBe("ana@example.com");
+  });
+
+  it("saves and removes the accessibility profile", async (): Promise<void> => {
+    const login = await (await post("login", { email: "ana@example.com", password: "password-1234" })).json();
+    expect(login.user.accessibilityProfile).toBeNull();
+
+    const saved = await putProfile(login.accessToken, { accessibilityProfile: "wheelchair" });
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).accessibilityProfile).toBe("wheelchair");
+
+    const me = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${login.accessToken}` },
+    });
+    expect((await me.json()).accessibilityProfile).toBe("wheelchair");
+
+    const removed = await putProfile(login.accessToken, { accessibilityProfile: null });
+    expect((await removed.json()).accessibilityProfile).toBeNull();
+  });
+
+  it("rejects an unknown accessibility profile and a missing token", async (): Promise<void> => {
+    const login = await (await post("login", { email: "ana@example.com", password: "password-1234" })).json();
+
+    expect((await putProfile(login.accessToken, { accessibilityProfile: "flying" })).status).toBe(400);
+    expect((await putProfile("", { accessibilityProfile: "wheelchair" })).status).toBe(401);
+  });
+
+  it("registers with an accessibility profile", async (): Promise<void> => {
+    const response = await post("register", {
+      email: "eva@example.com",
+      displayName: "Eva",
+      password: "password-1234",
+      accessibilityProfile: "hearing_impairment",
+    });
+
+    expect(response.status).toBe(201);
+    expect((await response.json()).user.accessibilityProfile).toBe("hearing_impairment");
   });
 
   it("gives a new access token with the refresh cookie", async (): Promise<void> => {

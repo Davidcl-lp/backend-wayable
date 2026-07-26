@@ -1,3 +1,4 @@
+import { AccessibilityProfileType } from "../../domain/models/AccessibilityProfileType.js";
 import { EmailAlreadyRegisteredError } from "../errors/EmailAlreadyRegisteredError.js";
 import { UserAccountRepository } from "../repositories/UserAccountRepository.js";
 import { PasswordHasher } from "../security/PasswordHasher.js";
@@ -11,6 +12,7 @@ export interface RegisterUserRequest extends AuthenticationContext {
   readonly email: string;
   readonly displayName: string;
   readonly password: string;
+  readonly accessibilityProfile: AccessibilityProfileType | null;
 }
 
 export class RegisterUserService {
@@ -36,6 +38,7 @@ export class RegisterUserService {
       email: normalizedEmail,
       displayName: request.displayName.trim(),
       passwordHash,
+      accessibilityProfile: request.accessibilityProfile,
     });
 
     if (user === null) {
