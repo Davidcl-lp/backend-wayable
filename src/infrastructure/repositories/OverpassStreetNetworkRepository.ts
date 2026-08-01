@@ -65,7 +65,14 @@ export class OverpassStreetNetworkRepository
       Math.max(origin.longitude, destination.longitude) + longitudeOffset;
 
     return `[out:json][timeout:25][maxsize:67108864];
-way["highway"](${south},${west},${north},${east});
+way["highway"]["highway"!~"motorway|motorway_link|raceway|construction|proposed"](${south},${west},${north},${east})->.pedestrianWays;
+(
+  .pedestrianWays;
+  node(w.pedestrianWays)["highway"="crossing"];
+  node(w.pedestrianWays)["highway"="elevator"];
+  node(w.pedestrianWays)["barrier"];
+  node(w.pedestrianWays)["entrance"];
+);
 out body geom qt;`;
   }
 }

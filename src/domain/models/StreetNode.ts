@@ -1,5 +1,9 @@
 import { GeoCoordinate } from "./GeoCoordinate.js";
 import { StreetSegment } from "./StreetSegment.js";
+import {
+  defaultStreetNodeAccessibility,
+  StreetNodeAccessibility,
+} from "./StreetAccessibility.js";
 
 export class StreetNode {
   private readonly mutableOutgoingSegments: StreetSegment[] = [];
@@ -7,6 +11,8 @@ export class StreetNode {
   public constructor(
     public readonly id: string,
     public readonly coordinate: GeoCoordinate,
+    public readonly accessibility: StreetNodeAccessibility =
+      defaultStreetNodeAccessibility,
   ) {}
 
   public get outgoingSegments(): readonly StreetSegment[] {

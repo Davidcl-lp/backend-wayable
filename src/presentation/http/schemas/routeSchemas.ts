@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { accessibilityProfileTypes } from "../../../domain/models/AccessibilityProfileType.js";
+import { accessibilityWarningCodes } from "../../../domain/models/AccessibilityWarning.js";
 
 const coordinateFromQuery = z.coerce.number().finite();
 
@@ -7,6 +9,7 @@ export const routeQuerySchema = z.object({
   originLongitude: coordinateFromQuery.pipe(z.number().min(-180).max(180)),
   destinationLatitude: coordinateFromQuery.pipe(z.number().min(-90).max(90)),
   destinationLongitude: coordinateFromQuery.pipe(z.number().min(-180).max(180)),
+  accessibilityProfile: z.enum(accessibilityProfileTypes),
 });
 
 export const routeResponseSchema = z.object({
@@ -14,6 +17,12 @@ export const routeResponseSchema = z.object({
     z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]),
   ),
   distanceMeters: z.number().nonnegative(),
+  estimatedDurationSeconds: z.number().int().nonnegative(),
+  accessibility: z.object({
+    profile: z.enum(accessibilityProfileTypes),
+    dataCoverage: z.number().min(0).max(1),
+    warningCodes: z.array(z.enum(accessibilityWarningCodes)),
+  }),
 });
 
 export type RouteQuery = z.infer<typeof routeQuerySchema>;

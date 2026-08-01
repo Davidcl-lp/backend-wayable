@@ -2,6 +2,7 @@ import { AccessibleRoute } from "../models/AccessibleRoute.js";
 import { StreetGraph } from "../models/StreetGraph.js";
 import { StreetNode } from "../models/StreetNode.js";
 import { StreetSegment } from "../models/StreetSegment.js";
+import { AccessibilityCostPolicy } from "./accessibility/AccessibilityCostPolicy.js";
 import { MinimumPriorityQueue } from "./MinimumPriorityQueue.js";
 
 interface RouteCandidate {
@@ -20,6 +21,7 @@ export class AccessibleRouteFinder {
     graph: StreetGraph,
     originNode: StreetNode,
     destinationNode: StreetNode,
+    costPolicy: AccessibilityCostPolicy,
   ): AccessibleRoute | undefined {
     const frontier = new MinimumPriorityQueue<RouteCandidate>();
     const originStateKey = this.createStateKey(undefined, originNode.id);
@@ -46,6 +48,10 @@ export class AccessibleRouteFinder {
       }
 
       const currentNode = graph.findNodeById(candidate.nodeId);
+      const previousNode =
+        candidate.previousNodeId === undefined
+          ? undefined
+          : graph.findNodeById(candidate.previousNodeId);
       const currentCost = travelledCosts.get(candidate.stateKey);
 
       if (currentNode === undefined || currentCost === undefined) {
@@ -63,7 +69,7 @@ export class AccessibleRouteFinder {
         );
         return reconstructedRoute === undefined
           ? undefined
-          : this.describeRoute(reconstructedRoute);
+          : this.describeRoute(reconstructedRoute, costPolicy);
       }
 
       visitedStateKeys.add(candidate.stateKey);
@@ -74,8 +80,21 @@ export class AccessibleRouteFinder {
           continue;
         }
 
+        const evaluation = costPolicy.evaluate({
+          fromNode: currentNode,
+          toNode: nextNode,
+          segment,
+          ...(previousNode === undefined ? {} : { previousNode }),
+          ...(traversedSegments.get(candidate.stateKey) === undefined
+            ? {}
+            : { previousSegment: traversedSegments.get(candidate.stateKey)! }),
+        });
+        if (!evaluation.traversable) {
+          continue;
+        }
+
         const nextStateKey = this.createStateKey(currentNode.id, nextNode.id);
-        const candidateCost = currentCost + segment.distanceMeters;
+        const candidateCost = currentCost + evaluation.cost;
         const knownCost =
           travelledCosts.get(nextStateKey) ?? Number.POSITIVE_INFINITY;
         if (candidateCost >= knownCost) {
@@ -136,16 +155,50 @@ export class AccessibleRouteFinder {
     return undefined;
   }
 
-  private describeRoute(route: ReconstructedRoute): AccessibleRoute {
-    const totalCost = route.segments.reduce(
-      (cost: number, segment: StreetSegment): number => cost + segment.distanceMeters,
-      0,
-    );
+  private describeRoute(
+    route: ReconstructedRoute,
+    costPolicy: AccessibilityCostPolicy,
+  ): AccessibleRoute {
+    let totalCost = 0;
+    let knownAttributes = 0;
+    let evaluatedAttributes = 0;
+    const warningCodes = new Set<
+      ReturnType<AccessibilityCostPolicy["evaluate"]>["warningCodes"][number]
+    >();
+
+    route.segments.forEach((segment: StreetSegment, index: number): void => {
+      const fromNode = route.nodes[index];
+      const toNode = route.nodes[index + 1];
+      if (fromNode === undefined || toNode === undefined) {
+        return;
+      }
+      const evaluation = costPolicy.evaluate({
+        fromNode,
+        toNode,
+        segment,
+        ...(route.nodes[index - 1] === undefined
+          ? {}
+          : { previousNode: route.nodes[index - 1]! }),
+        ...(route.segments[index - 1] === undefined
+          ? {}
+          : { previousSegment: route.segments[index - 1]! }),
+      });
+      totalCost += evaluation.cost;
+      knownAttributes += evaluation.knownAttributes;
+      evaluatedAttributes += evaluation.evaluatedAttributes;
+      evaluation.warningCodes.forEach((code): void => {
+        warningCodes.add(code);
+      });
+    });
 
     return new AccessibleRoute({
       nodes: route.nodes,
       segments: route.segments,
+      profile: costPolicy.profileType,
       totalCost,
+      dataCoverage:
+        evaluatedAttributes === 0 ? 1 : knownAttributes / evaluatedAttributes,
+      warningCodes: Array.from(warningCodes),
     });
   }
 

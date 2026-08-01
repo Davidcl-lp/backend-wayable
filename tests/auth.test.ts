@@ -214,4 +214,17 @@ describe("route validation", (): void => {
 
     expect(response.status).toBe(400);
   });
+
+  it("rejects an unknown accessibility profile", async (): Promise<void> => {
+    const server: Server = createApp(testEnvironment, createApplicationDependencies(testEnvironment)).listen(0);
+    await new Promise<void>((resolve: () => void): void => {
+      server.once("listening", resolve);
+    });
+    const response = await fetch(
+      `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/routes?originLatitude=28.1&originLongitude=-15.4&destinationLatitude=28.11&destinationLongitude=-15.41&accessibilityProfile=flying`,
+    );
+    server.close();
+
+    expect(response.status).toBe(400);
+  });
 });
