@@ -52,7 +52,7 @@ export class AccessibleRoute {
       cognitive_disability: 1.1,
     };
     return Math.round(
-      this.distanceMeters * averageSpeedMetersPerSecond[this.profile],
+      this.distanceMeters / averageSpeedMetersPerSecond[this.profile],
     );
   }
 }
