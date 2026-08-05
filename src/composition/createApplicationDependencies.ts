@@ -10,6 +10,8 @@ import { RoutePlanningService } from "../application/services/RoutePlanningServi
 import { SessionIssuer } from "../application/services/SessionIssuer.js";
 import { Environment } from "../config/Environment.js";
 import { AccessibleRouteFinder } from "../domain/services/AccessibleRouteFinder.js";
+import { AccessibilityCostPolicyFactory } from "../domain/services/accessibility/AccessibilityCostPolicyFactory.js";
+import { OpenStreetMapAccessibilityAdapter } from "../infrastructure/overpass/OpenStreetMapAccessibilityAdapter.js";
 import { OverpassStreetGraphMapper } from "../infrastructure/overpass/OverpassStreetGraphMapper.js";
 import { OverpassStreetNetworkRepository } from "../infrastructure/repositories/OverpassStreetNetworkRepository.js";
 import { PrismaAuthSessionRepository } from "../infrastructure/prisma/PrismaAuthSessionRepository.js";
@@ -86,11 +88,12 @@ export function createApplicationDependencies(
   const streetNetworkRepository = new OverpassStreetNetworkRepository(
     environment.OVERPASS_API_URL,
     environment.OVERPASS_SEARCH_RADIUS_KM,
-    new OverpassStreetGraphMapper(),
+    new OverpassStreetGraphMapper(new OpenStreetMapAccessibilityAdapter()),
   );
   const routePlanningService = new RoutePlanningService(
     streetNetworkRepository,
     new AccessibleRouteFinder(),
+    new AccessibilityCostPolicyFactory(),
   );
 
   return {

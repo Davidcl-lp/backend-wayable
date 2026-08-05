@@ -1,21 +1,32 @@
+import { AccessibilityProfileType } from "./AccessibilityProfileType.js";
+import { AccessibilityWarningCode } from "./AccessibilityWarning.js";
 import { StreetNode } from "./StreetNode.js";
 import { StreetSegment } from "./StreetSegment.js";
 
 export interface AccessibleRouteData {
   readonly nodes: readonly StreetNode[];
   readonly segments: readonly StreetSegment[];
+  readonly profile: AccessibilityProfileType;
   readonly totalCost: number;
+  readonly dataCoverage: number;
+  readonly warningCodes: readonly AccessibilityWarningCode[];
 }
 
 export class AccessibleRoute {
   public readonly nodes: readonly StreetNode[];
   public readonly segments: readonly StreetSegment[];
+  public readonly profile: AccessibilityProfileType;
   public readonly totalCost: number;
+  public readonly dataCoverage: number;
+  public readonly warningCodes: readonly AccessibilityWarningCode[];
 
   public constructor(data: AccessibleRouteData) {
     this.nodes = data.nodes;
     this.segments = data.segments;
+    this.profile = data.profile;
     this.totalCost = data.totalCost;
+    this.dataCoverage = Math.min(1, Math.max(0, data.dataCoverage));
+    this.warningCodes = data.warningCodes;
   }
 
   public get distanceMeters(): number {
@@ -27,6 +38,21 @@ export class AccessibleRoute {
           : distance + node.coordinate.distanceTo(nextNode.coordinate);
       },
       0,
+    );
+  }
+
+  public get estimatedDurationSeconds(): number {
+    const averageSpeedMetersPerSecond: Readonly<
+      Record<AccessibilityProfileType, number>
+    > = {
+      wheelchair: 1,
+      reduced_mobility: 0.9,
+      visual_impairment: 1.05,
+      hearing_impairment: 1.15,
+      cognitive_disability: 1.1,
+    };
+    return Math.round(
+      this.distanceMeters / averageSpeedMetersPerSecond[this.profile],
     );
   }
 }

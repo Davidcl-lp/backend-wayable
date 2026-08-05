@@ -29,11 +29,18 @@ export class RouteController {
           query.destinationLatitude,
           query.destinationLongitude,
         ),
+        accessibilityProfile: query.accessibilityProfile,
       });
       const responseBody: RouteResponse = routeResponseSchema.parse({
         coordinates:
           route?.nodes.map((node) => node.coordinate.toTuple()) ?? [],
         distanceMeters: route?.distanceMeters ?? 0,
+        estimatedDurationSeconds: route?.estimatedDurationSeconds ?? 0,
+        accessibility: {
+          profile: query.accessibilityProfile,
+          dataCoverage: route?.dataCoverage ?? 0,
+          warningCodes: route?.warningCodes ?? [],
+        },
       });
 
       response.status(200).json(responseBody);
