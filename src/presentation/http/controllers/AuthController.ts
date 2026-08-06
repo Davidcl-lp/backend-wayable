@@ -179,6 +179,7 @@ export class AuthController {
       email: user.email,
       displayName: user.displayName,
       accessibilityProfile: user.accessibilityProfile,
+      createdAt: user.createdAt.toISOString(),
     };
   }
 

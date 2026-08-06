@@ -15,6 +15,7 @@ export interface PublicUserAccount {
   readonly email: string;
   readonly displayName: string;
   readonly accessibilityProfile: AccessibilityProfileType | null;
+  readonly createdAt: Date;
 }
 
 export class UserAccount {
@@ -42,6 +43,7 @@ export class UserAccount {
       email: this.email,
       displayName: this.displayName,
       accessibilityProfile: this.accessibilityProfile,
+      createdAt: this.createdAt,
     };
   }
 }

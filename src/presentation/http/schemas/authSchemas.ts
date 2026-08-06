@@ -35,6 +35,7 @@ export interface AuthenticatedUserResponse {
   readonly email: string;
   readonly displayName: string;
   readonly accessibilityProfile: AccessibilityProfileType | null;
+  readonly createdAt: string;
 }
 
 export interface AuthenticationResponse {
