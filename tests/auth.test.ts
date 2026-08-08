@@ -1,23 +1,18 @@
-import "dotenv/config";
-import { PrismaClient } from "@prisma/client";
 import { AddressInfo } from "node:net";
 import { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { createApplicationDependencies } from "../src/composition/createApplicationDependencies.js";
 import { Environment, EnvironmentLoader } from "../src/config/Environment.js";
+import { createTestDependencies } from "./support/createTestDependencies.js";
 
-const testEnvironment: Environment = new EnvironmentLoader().load({ ...process.env, NODE_ENV: "test" });
+const testEnvironment: Environment = new EnvironmentLoader().load({ NODE_ENV: "test" });
 
 describe("auth", (): void => {
   let server: Server;
   let baseUrl: string;
 
   beforeAll(async (): Promise<void> => {
-    const prisma = new PrismaClient();
-    await prisma.user.deleteMany({ where: { email: { endsWith: "@example.com" } } });
-    await prisma.$disconnect();
-    server = createApp(testEnvironment, createApplicationDependencies(testEnvironment)).listen(0);
+    server = createApp(testEnvironment, createTestDependencies(testEnvironment)).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);
     });
@@ -205,7 +200,7 @@ describe("auth", (): void => {
 
 describe("route validation", (): void => {
   it("rejects missing coordinates", async (): Promise<void> => {
-    const server: Server = createApp(testEnvironment, createApplicationDependencies(testEnvironment)).listen(0);
+    const server: Server = createApp(testEnvironment, createTestDependencies(testEnvironment)).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);
     });
@@ -216,7 +211,7 @@ describe("route validation", (): void => {
   });
 
   it("rejects an unknown accessibility profile", async (): Promise<void> => {
-    const server: Server = createApp(testEnvironment, createApplicationDependencies(testEnvironment)).listen(0);
+    const server: Server = createApp(testEnvironment, createTestDependencies(testEnvironment)).listen(0);
     await new Promise<void>((resolve: () => void): void => {
       server.once("listening", resolve);
     });
