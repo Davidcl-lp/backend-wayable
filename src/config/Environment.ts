@@ -1,31 +1,55 @@
 import { z } from "zod";
 
-const environmentSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+const developmentAccessTokenSecret =
+  "development-only-access-token-secret-change-me";
+
+const environmentSchema = z
+  .object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
   PORT: z.coerce.number().int().positive().default(8000),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
-  FRONTEND_ORIGIN: z.url().default("http://localhost:3000"),
-});
+  COOKIE_SECURE: z.preprocess(
+    (value: unknown): unknown => value === "" ? undefined : value,
+    z.enum(["true", "false"]).optional(),
+  ),
+  FRONTEND_ORIGIN: z.string().url().default("http://localhost:3000"),
+  OVERPASS_API_URL: z
+    .string()
+    .url()
+    .default("http://localhost:12345/api/interpreter"),
+  OVERPASS_SEARCH_RADIUS_KM: z.coerce.number().positive().default(0.3),
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .default("postgresql://postgres:postgres@localhost:5432/wayable"),
+  ACCESS_TOKEN_SECRET: z
+    .string()
+    .min(32)
+    .default(developmentAccessTokenSecret),
+  ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  TOKEN_ISSUER: z.string().min(1).default("wayable-api"),
+  TOKEN_AUDIENCE: z.string().min(1).default("wayable-web"),
+  })
+  .superRefine((environment, context): void => {
+    if (
+      environment.NODE_ENV === "production" &&
+      environment.ACCESS_TOKEN_SECRET === developmentAccessTokenSecret
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["ACCESS_TOKEN_SECRET"],
+        message: "A unique access token secret is required in production",
+      });
+    }
+  });
 
 export type Environment = z.infer<typeof environmentSchema>;
 
-export class InvalidEnvironmentError extends Error {
-  public constructor(public readonly issues: readonly string[]) {
-    super(`Invalid environment configuration: ${issues.join("; ")}`);
-    this.name = "InvalidEnvironmentError";
-  }
-}
-
 export class EnvironmentLoader {
-  public load(source: Readonly<Record<string, string | undefined>>): Environment {
-    const result = environmentSchema.safeParse(source);
-    if (!result.success) {
-      throw new InvalidEnvironmentError(
-        result.error.issues.map(
-          (issue: z.core.$ZodIssue): string => `${issue.path.join(".")}: ${issue.message}`,
-        ),
-      );
-    }
-    return result.data;
+  public load(values: NodeJS.ProcessEnv): Environment {
+    return environmentSchema.parse(values);
   }
 }

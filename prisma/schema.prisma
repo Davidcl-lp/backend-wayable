@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccessibilityProfileType {
+  WHEELCHAIR
+  REDUCED_MOBILITY
+  VISUAL_IMPAIRMENT
+  HEARING_IMPAIRMENT
+  COGNITIVE_DISABILITY
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  displayName  String
+  passwordHash String
+  profile      UserProfile?
+  sessions     AuthSession[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model AuthSession {
+  id                  String    @id @default(cuid())
+  sessionFamilyId     String
+  refreshTokenHash    String    @unique
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  replacedBySessionId String?
+  userAgent           String?
+  ipAddress           String?
+  createdAt           DateTime  @default(now())
+  lastUsedAt          DateTime  @default(now())
+
+  @@index([userId])
+  @@index([sessionFamilyId])
+  @@index([expiresAt])
+}
+
+model UserProfile {
+  id                   String                   @id @default(cuid())
+  accessibilityProfile AccessibilityProfileType
+  userId               String                   @unique
+  user                 User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+}
