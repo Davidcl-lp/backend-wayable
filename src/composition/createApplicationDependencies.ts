@@ -21,6 +21,16 @@ import { JoseAccessTokenProvider } from "../infrastructure/security/JoseAccessTo
 import { SecureRefreshTokenProvider } from "../infrastructure/security/SecureRefreshTokenProvider.js";
 import { UuidIdentifierGenerator } from "../infrastructure/security/UuidIdentifierGenerator.js";
 import { AuthController } from "../presentation/http/controllers/AuthController.js";
+import { CreatePhysicalObstacleService } from "../application/services/community/CreatePhysicalObstacleService.js";
+import { RevisePhysicalObstacleService } from "../application/services/community/RevisePhysicalObstacleService.js";
+import { FindObstacleLocationCandidatesService } from "../application/services/community/FindObstacleLocationCandidatesService.js";
+import { GetCommunityObstacleService, GetCommunityProfileService, ListCommunityObstaclesService } from "../application/services/community/CommunityQueryServices.js";
+import { RemovePhysicalObstacleVoteService, VotePhysicalObstacleService } from "../application/services/community/ObstacleVoteServices.js";
+import { ObstacleConsensusPolicy } from "../domain/services/community/ObstacleConsensusPolicy.js";
+import { ReputationPolicy } from "../domain/services/community/ReputationPolicy.js";
+import { PrismaCommunityMapper } from "../infrastructure/prisma/PrismaCommunityMapper.js";
+import { PrismaCommunityRepository } from "../infrastructure/prisma/PrismaCommunityRepository.js";
+import { CommunityController } from "../presentation/http/controllers/CommunityController.js";
 import { RouteController } from "../presentation/http/controllers/RouteController.js";
 import { AuthenticationMiddleware } from "../presentation/http/middleware/AuthenticationMiddleware.js";
 import { RefreshTokenCookieManager } from "../presentation/http/security/RefreshTokenCookieManager.js";
@@ -29,6 +39,7 @@ export interface ApplicationDependencies {
   readonly routeController: RouteController;
   readonly authController: AuthController;
   readonly authenticationMiddleware: AuthenticationMiddleware;
+  readonly communityController: CommunityController;
 }
 
 export function createApplicationDependencies(
@@ -90,6 +101,22 @@ export function createApplicationDependencies(
     environment.OVERPASS_SEARCH_RADIUS_KM,
     new OverpassStreetGraphMapper(new OpenStreetMapAccessibilityAdapter()),
   );
+  const communityRepository = new PrismaCommunityRepository(
+    prismaClient,
+    new PrismaCommunityMapper(),
+    new ObstacleConsensusPolicy(),
+    new ReputationPolicy(),
+  );
+  const communityController = new CommunityController(
+    new CreatePhysicalObstacleService(communityRepository),
+    new RevisePhysicalObstacleService(communityRepository),
+    new FindObstacleLocationCandidatesService(streetNetworkRepository),
+    new ListCommunityObstaclesService(communityRepository),
+    new GetCommunityObstacleService(communityRepository),
+    new VotePhysicalObstacleService(communityRepository),
+    new RemovePhysicalObstacleVoteService(communityRepository),
+    new GetCommunityProfileService(communityRepository),
+  );
   const routePlanningService = new RoutePlanningService(
     streetNetworkRepository,
     new AccessibleRouteFinder(),
@@ -109,5 +136,6 @@ export function createApplicationDependencies(
       refreshTokenCookieManager,
     ),
     authenticationMiddleware: new AuthenticationMiddleware(accessTokenProvider),
+    communityController,
   };
 }

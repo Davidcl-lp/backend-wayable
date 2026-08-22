@@ -17,6 +17,13 @@ import { RefreshSessionService } from "../../src/application/services/RefreshSes
 import { RegisterUserService } from "../../src/application/services/RegisterUserService.js";
 import { RoutePlanningService } from "../../src/application/services/RoutePlanningService.js";
 import { SessionIssuer } from "../../src/application/services/SessionIssuer.js";
+import { CommunityRepository } from "../../src/application/repositories/CommunityRepository.js";
+import { CreatePhysicalObstacleService } from "../../src/application/services/community/CreatePhysicalObstacleService.js";
+import { RevisePhysicalObstacleService } from "../../src/application/services/community/RevisePhysicalObstacleService.js";
+import { FindObstacleLocationCandidatesService } from "../../src/application/services/community/FindObstacleLocationCandidatesService.js";
+import { GetCommunityObstacleService, GetCommunityProfileService, ListCommunityObstaclesService } from "../../src/application/services/community/CommunityQueryServices.js";
+import { RemovePhysicalObstacleVoteService, VotePhysicalObstacleService } from "../../src/application/services/community/ObstacleVoteServices.js";
+import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityProfileService } from "../../src/application/services/UpdateAccessibilityProfileService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
 import { Environment } from "../../src/config/Environment.js";
@@ -54,7 +61,19 @@ export function createTestDependencies(environment: Environment): ApplicationDep
     environment.REFRESH_TOKEN_TTL_DAYS,
   );
 
+  const communityRepository = {} as CommunityRepository;
+
   return {
+    communityController: new CommunityController(
+      new CreatePhysicalObstacleService(communityRepository),
+      new RevisePhysicalObstacleService(communityRepository),
+      new FindObstacleLocationCandidatesService(new EmptyStreetNetworkRepository()),
+      new ListCommunityObstaclesService(communityRepository),
+      new GetCommunityObstacleService(communityRepository),
+      new VotePhysicalObstacleService(communityRepository),
+      new RemovePhysicalObstacleVoteService(communityRepository),
+      new GetCommunityProfileService(communityRepository),
+    ),
     routeController: new RouteController(
       new RoutePlanningService(
         new EmptyStreetNetworkRepository(),
