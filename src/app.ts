@@ -6,6 +6,7 @@ import { Environment } from "./config/Environment.js";
 import { createAuthRouter } from "./presentation/http/routes/createAuthRouter.js";
 import { errorHandler } from "./presentation/http/middleware/errorHandler.js";
 import { createRouteRouter } from "./presentation/http/routes/createRouteRouter.js";
+import { createCommunityRouter } from "./presentation/http/routes/createCommunityRouter.js";
 
 interface HealthResponseBody {
   readonly status: "ok";
@@ -42,6 +43,13 @@ export function createApp(
     ),
   );
   app.use("/api/routes", createRouteRouter(dependencies.routeController));
+  app.use(
+    "/api/obstacles",
+    createCommunityRouter(
+      dependencies.communityController,
+      dependencies.authenticationMiddleware,
+    ),
+  );
   app.use(errorHandler);
 
   return app;
