@@ -23,6 +23,8 @@ import { RevisePhysicalObstacleService } from "../../src/application/services/co
 import { FindObstacleLocationCandidatesService } from "../../src/application/services/community/FindObstacleLocationCandidatesService.js";
 import { GetCommunityObstacleService, GetCommunityProfileService, ListCommunityObstaclesService } from "../../src/application/services/community/CommunityQueryServices.js";
 import { RemovePhysicalObstacleVoteService, VotePhysicalObstacleService } from "../../src/application/services/community/ObstacleVoteServices.js";
+import { StoreObstacleEvidenceService } from "../../src/application/services/community/StoreObstacleEvidenceService.js";
+import { EvidenceStorage } from "../../src/application/storage/EvidenceStorage.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityProfileService } from "../../src/application/services/UpdateAccessibilityProfileService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
@@ -73,6 +75,7 @@ export function createTestDependencies(environment: Environment): ApplicationDep
       new VotePhysicalObstacleService(communityRepository),
       new RemovePhysicalObstacleVoteService(communityRepository),
       new GetCommunityProfileService(communityRepository),
+      new StoreObstacleEvidenceService({} as EvidenceStorage),
     ),
     routeController: new RouteController(
       new RoutePlanningService(

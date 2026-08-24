@@ -15,6 +15,7 @@ const environmentSchema = z
     z.enum(["true", "false"]).optional(),
   ),
   FRONTEND_ORIGIN: z.string().url().default("http://localhost:3000"),
+  PUBLIC_API_URL: z.string().url().default("http://localhost:8000"),
   OVERPASS_API_URL: z
     .string()
     .url()

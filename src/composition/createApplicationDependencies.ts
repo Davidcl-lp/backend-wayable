@@ -1,4 +1,7 @@
 import { PrismaClient } from "@prisma/client";
+import { join } from "node:path";
+import { StoreObstacleEvidenceService } from "../application/services/community/StoreObstacleEvidenceService.js";
+import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
 import { GetCurrentUserService } from "../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../application/services/LoginUserService.js";
 import { LogoutAllSessionsService } from "../application/services/LogoutAllSessionsService.js";
@@ -116,6 +119,12 @@ export function createApplicationDependencies(
     new VotePhysicalObstacleService(communityRepository),
     new RemovePhysicalObstacleVoteService(communityRepository),
     new GetCommunityProfileService(communityRepository),
+    new StoreObstacleEvidenceService(
+      new LocalEvidenceStorage(
+        join(process.cwd(), "uploads"),
+        environment.PUBLIC_API_URL,
+      ),
+    ),
   );
   const routePlanningService = new RoutePlanningService(
     streetNetworkRepository,

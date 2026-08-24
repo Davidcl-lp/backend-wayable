@@ -12,6 +12,7 @@ import {
   RemovePhysicalObstacleVoteService,
   VotePhysicalObstacleService,
 } from "../../../application/services/community/ObstacleVoteServices.js";
+import { StoreObstacleEvidenceService } from "../../../application/services/community/StoreObstacleEvidenceService.js";
 import { RevisePhysicalObstacleService } from "../../../application/services/community/RevisePhysicalObstacleService.js";
 import {
   createPhysicalObstacleSchema,
@@ -34,6 +35,7 @@ export class CommunityController {
     private readonly voteObstacleService: VotePhysicalObstacleService,
     private readonly removeVoteService: RemovePhysicalObstacleVoteService,
     private readonly getCommunityProfileService: GetCommunityProfileService,
+    private readonly storeEvidenceService: StoreObstacleEvidenceService,
   ) {}
 
   public findLocationCandidates = async (
@@ -163,6 +165,20 @@ export class CommunityController {
       response.status(200).json(
         await this.getCommunityProfileService.execute(this.requireUserId(request)),
       );
+    } catch (error: unknown) { next(error); }
+  };
+
+  public uploadEvidence = async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (request.file === undefined) {
+        throw new InvalidCommunityRequestError("An image file is required.");
+      }
+      const stored = await this.storeEvidenceService.execute({
+        bytes: request.file.buffer,
+        mimeType: request.file.mimetype,
+        originalName: request.file.originalname,
+      });
+      response.status(201).json(stored);
     } catch (error: unknown) { next(error); }
   };
 

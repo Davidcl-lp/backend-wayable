@@ -1,6 +1,7 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Express, Request, Response } from "express";
+import { join } from "node:path";
 import { ApplicationDependencies } from "./composition/createApplicationDependencies.js";
 import { Environment } from "./config/Environment.js";
 import { createAuthRouter } from "./presentation/http/routes/createAuthRouter.js";
@@ -28,6 +29,7 @@ export function createApp(
   );
   app.use(express.json({ limit: "32kb" }));
   app.use(cookieParser());
+  app.use("/uploads", express.static(join(process.cwd(), "uploads")));
 
   app.get(
     "/health",
