@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { join } from "node:path";
 import { StoreObstacleEvidenceService } from "../application/services/community/StoreObstacleEvidenceService.js";
+import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
 import { GetCurrentUserService } from "../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../application/services/LoginUserService.js";
@@ -124,6 +125,7 @@ export function createApplicationDependencies(
         join(process.cwd(), "uploads"),
         environment.PUBLIC_API_URL,
       ),
+      new SharpImageMetadataRemover(),
     ),
   );
   const routePlanningService = new RoutePlanningService(
