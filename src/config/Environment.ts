@@ -3,6 +3,11 @@ import { z } from "zod";
 const developmentAccessTokenSecret =
   "development-only-access-token-secret-change-me";
 
+const optionalNonEmptyString = z.preprocess(
+  (value: unknown): unknown => value === "" ? undefined : value,
+  z.string().min(1).optional(),
+);
+
 const environmentSchema = z
   .object({
   NODE_ENV: z
@@ -33,6 +38,12 @@ const environmentSchema = z
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   TOKEN_ISSUER: z.string().min(1).default("wayable-api"),
   TOKEN_AUDIENCE: z.string().min(1).default("wayable-web"),
+  SUPABASE_URL: z.preprocess(
+    (value: unknown): unknown => value === "" ? undefined : value,
+    z.string().url().optional(),
+  ),
+  SUPABASE_SERVICE_ROLE_KEY: optionalNonEmptyString,
+  SUPABASE_STORAGE_BUCKET: z.string().min(1).default("obstacle-evidence"),
   })
   .superRefine((environment, context): void => {
     if (

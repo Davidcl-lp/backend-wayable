@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { join } from "node:path";
 import { StoreObstacleEvidenceService } from "../application/services/community/StoreObstacleEvidenceService.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
+import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
 import { GetCurrentUserService } from "../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../application/services/LoginUserService.js";
@@ -111,6 +112,18 @@ export function createApplicationDependencies(
     new ObstacleConsensusPolicy(),
     new ReputationPolicy(),
   );
+  const evidenceStorage =
+    environment.SUPABASE_URL !== undefined &&
+    environment.SUPABASE_SERVICE_ROLE_KEY !== undefined
+      ? new SupabaseEvidenceStorage(
+          environment.SUPABASE_URL,
+          environment.SUPABASE_SERVICE_ROLE_KEY,
+          environment.SUPABASE_STORAGE_BUCKET,
+        )
+      : new LocalEvidenceStorage(
+          join(process.cwd(), "uploads"),
+          environment.PUBLIC_API_URL,
+        );
   const communityController = new CommunityController(
     new CreatePhysicalObstacleService(communityRepository),
     new RevisePhysicalObstacleService(communityRepository),
@@ -120,13 +133,7 @@ export function createApplicationDependencies(
     new VotePhysicalObstacleService(communityRepository),
     new RemovePhysicalObstacleVoteService(communityRepository),
     new GetCommunityProfileService(communityRepository),
-    new StoreObstacleEvidenceService(
-      new LocalEvidenceStorage(
-        join(process.cwd(), "uploads"),
-        environment.PUBLIC_API_URL,
-      ),
-      new SharpImageMetadataRemover(),
-    ),
+    new StoreObstacleEvidenceService(evidenceStorage, new SharpImageMetadataRemover()),
   );
   const routePlanningService = new RoutePlanningService(
     streetNetworkRepository,
