@@ -3,6 +3,8 @@ import { ZodError } from "zod";
 import { StreetNetworkUnavailableError } from "../../../application/errors/StreetNetworkUnavailableError.js";
 import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
 import { EmailAlreadyRegisteredError } from "../../../application/errors/EmailAlreadyRegisteredError.js";
+import { CommunityActionForbiddenError, CommunityResourceNotFoundError, InvalidCommunityRequestError } from "../../../application/errors/CommunityErrors.js";
+import multer from "multer";
 
 export interface ErrorResponseBody {
   readonly error: string;
@@ -41,6 +43,21 @@ export const errorHandler: ErrorRequestHandler<
 
   if (error instanceof EmailAlreadyRegisteredError) {
     response.status(409).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof CommunityResourceNotFoundError) {
+    response.status(404).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof CommunityActionForbiddenError) {
+    response.status(403).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof multer.MulterError || error instanceof InvalidCommunityRequestError) {
+    response.status(400).json({ error: error.message });
     return;
   }
 

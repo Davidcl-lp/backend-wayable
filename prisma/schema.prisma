@@ -15,30 +15,87 @@ enum AccessibilityProfileType {
   COGNITIVE_DISABILITY
 }
 
+enum PhysicalObstacleType {
+  BLOCKED_PASSAGE
+  NARROW_PASSAGE
+  DAMAGED_SURFACE
+  RAISED_KERB
+  UNEXPECTED_STEPS
+  TEMPORARY_WORKS
+  OTHER_PHYSICAL_OBSTACLE
+}
+
+enum PhysicalObstacleStatus {
+  PENDING
+  VERIFIED
+  DISPUTED
+  RESOLVED
+  REJECTED
+  EXPIRED
+}
+
+enum ObstacleVoteValue {
+  CONFIRM_PRESENT
+  CONFIRM_RESOLVED
+  REJECT_INACCURATE
+}
+
+enum ObstaclePathSide {
+  LEFT
+  RIGHT
+  CROSSING
+  WHOLE_WIDTH
+  UNKNOWN
+}
+
+enum ObstacleDirection {
+  BOTH
+  FORWARD
+  REVERSE
+}
+
+enum ObstaclePermanence {
+  TEMPORARY
+  PERMANENT
+  UNKNOWN
+}
+
+enum ReputationEventType {
+  REPORT_VERIFIED
+  REPORT_REJECTED
+  VOTE_ALIGNED
+  VOTE_MISALIGNED
+  COMPENSATION
+}
+
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
+  id           String         @id @default(cuid())
+  email        String         @unique
   displayName  String
   passwordHash String
   profile      UserProfile?
   sessions     AuthSession[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  obstacles    PhysicalObstacle[]
+  obstacleVotes ObstacleVote[]
+  reputation   UserReputation?
+  reputationEvents ReputationEvent[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 }
 
 model AuthSession {
-  id                  String    @id @default(cuid())
-  sessionFamilyId     String
-  refreshTokenHash    String    @unique
-  userId              String
-  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt           DateTime
-  revokedAt           DateTime?
-  replacedBySessionId String?
-  userAgent           String?
-  ipAddress           String?
-  createdAt           DateTime  @default(now())
-  lastUsedAt          DateTime  @default(now())
+  id                    String    @id @default(cuid())
+  sessionFamilyId       String
+  refreshTokenHash      String    @unique
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt             DateTime
+  revokedAt             DateTime?
+  replacedBySessionId   String?
+  userAgent             String?
+  ipAddress             String?
+  createdAt             DateTime  @default(now())
+  lastUsedAt            DateTime  @default(now())
 
   @@index([userId])
   @@index([sessionFamilyId])
@@ -53,3 +110,131 @@ model UserProfile {
   createdAt            DateTime                 @default(now())
   updatedAt            DateTime                 @updatedAt
 }
+
+model PhysicalObstacle {
+  id                              String                 @id @default(cuid())
+  type                            PhysicalObstacleType
+  status                          PhysicalObstacleStatus @default(PENDING)
+  description                     String
+  reportedLatitude                Float
+  reportedLongitude               Float
+  snappedLatitude                 Float
+  snappedLongitude                Float
+  locationAccuracyMeters          Float?
+  snapDistanceMeters              Float
+  osmWayId                        String?
+  segmentStartNodeId              String?
+  segmentEndNodeId                String?
+  affectedSide                    ObstaclePathSide
+  affectedDirection               ObstacleDirection
+  affectedRadiusMeters            Float                 @default(3)
+  blocksPassage                   Boolean
+  canBeBypassed                   Boolean?
+  minimumClearWidthCentimeters    Int?
+  verticalBarrierHeightCentimeters Int?
+  affectedLengthMeters            Float?
+  stepCount                       Int?
+  hasRamp                         Boolean?
+  hasHandrail                     Boolean?
+  permanence                      ObstaclePermanence
+  expectedEndAt                   DateTime?
+  observedAt                      DateTime
+  confidence                      Float                  @default(0.5)
+  authorWeightAtCreation          Float
+  revision                        Int                    @default(1)
+  authorId                        String
+  author                          User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  votes                           ObstacleVote[]
+  evidence                        ObstacleEvidence[]
+  revisions                       ObstacleRevision[]
+  statusTransitions               ObstacleStatusTransition[]
+  reputationEvents                ReputationEvent[]
+  createdAt                       DateTime               @default(now())
+  updatedAt                       DateTime               @updatedAt
+
+  @@index([reportedLatitude, reportedLongitude])
+  @@index([snappedLatitude, snappedLongitude])
+  @@index([osmWayId])
+  @@index([status, expectedEndAt])
+  @@index([authorId])
+}
+
+model ObstacleVote {
+  id           String            @id @default(cuid())
+  value        ObstacleVoteValue
+  observedAt   DateTime
+  weightAtCast Float
+  obstacleId   String
+  userId       String
+  obstacle     PhysicalObstacle  @relation(fields: [obstacleId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@unique([obstacleId, userId])
+  @@index([userId])
+}
+
+model ObstacleEvidence {
+  id         String           @id @default(cuid())
+  imageUrl   String
+  mimeType   String
+  obstacleId String
+  obstacle   PhysicalObstacle @relation(fields: [obstacleId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now())
+
+  @@index([obstacleId])
+}
+
+model ObstacleRevision {
+  id         String           @id @default(cuid())
+  revision   Int
+  snapshot   Json
+  obstacleId String
+  editorId   String
+  obstacle   PhysicalObstacle @relation(fields: [obstacleId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now())
+
+  @@unique([obstacleId, revision])
+}
+
+model ObstacleStatusTransition {
+  id           String                 @id @default(cuid())
+  previousStatus PhysicalObstacleStatus
+  nextStatus     PhysicalObstacleStatus
+  reason         String
+  obstacleId     String
+  obstacle       PhysicalObstacle       @relation(fields: [obstacleId], references: [id], onDelete: Cascade)
+  createdAt      DateTime               @default(now())
+
+  @@index([obstacleId, createdAt])
+}
+
+model UserReputation {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  positiveEvidence Float    @default(0)
+  negativeEvidence Float    @default(0)
+  score            Float    @default(50)
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model ReputationEvent {
+  id                    String              @id @default(cuid())
+  deduplicationKey      String              @unique
+  type                  ReputationEventType
+  positiveEvidenceDelta Float               @default(0)
+  negativeEvidenceDelta Float               @default(0)
+  userId                String
+  obstacleId            String?
+  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  obstacle              PhysicalObstacle?   @relation(fields: [obstacleId], references: [id], onDelete: SetNull)
+  createdAt             DateTime            @default(now())
+
+  @@index([userId, createdAt])
+  @@index([obstacleId])
+}
+

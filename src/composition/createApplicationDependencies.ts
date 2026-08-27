@@ -1,4 +1,9 @@
 import { PrismaClient } from "@prisma/client";
+import { join } from "node:path";
+import { StoreObstacleEvidenceService } from "../application/services/community/StoreObstacleEvidenceService.js";
+import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
+import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
+import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
 import { GetCurrentUserService } from "../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../application/services/LoginUserService.js";
 import { LogoutAllSessionsService } from "../application/services/LogoutAllSessionsService.js";
@@ -21,6 +26,16 @@ import { JoseAccessTokenProvider } from "../infrastructure/security/JoseAccessTo
 import { SecureRefreshTokenProvider } from "../infrastructure/security/SecureRefreshTokenProvider.js";
 import { UuidIdentifierGenerator } from "../infrastructure/security/UuidIdentifierGenerator.js";
 import { AuthController } from "../presentation/http/controllers/AuthController.js";
+import { CreatePhysicalObstacleService } from "../application/services/community/CreatePhysicalObstacleService.js";
+import { RevisePhysicalObstacleService } from "../application/services/community/RevisePhysicalObstacleService.js";
+import { FindObstacleLocationCandidatesService } from "../application/services/community/FindObstacleLocationCandidatesService.js";
+import { GetCommunityObstacleService, GetCommunityProfileService, ListCommunityObstaclesService } from "../application/services/community/CommunityQueryServices.js";
+import { RemovePhysicalObstacleVoteService, VotePhysicalObstacleService } from "../application/services/community/ObstacleVoteServices.js";
+import { ObstacleConsensusPolicy } from "../domain/services/community/ObstacleConsensusPolicy.js";
+import { ReputationPolicy } from "../domain/services/community/ReputationPolicy.js";
+import { PrismaCommunityMapper } from "../infrastructure/prisma/PrismaCommunityMapper.js";
+import { PrismaCommunityRepository } from "../infrastructure/prisma/PrismaCommunityRepository.js";
+import { CommunityController } from "../presentation/http/controllers/CommunityController.js";
 import { RouteController } from "../presentation/http/controllers/RouteController.js";
 import { AuthenticationMiddleware } from "../presentation/http/middleware/AuthenticationMiddleware.js";
 import { RefreshTokenCookieManager } from "../presentation/http/security/RefreshTokenCookieManager.js";
@@ -29,6 +44,7 @@ export interface ApplicationDependencies {
   readonly routeController: RouteController;
   readonly authController: AuthController;
   readonly authenticationMiddleware: AuthenticationMiddleware;
+  readonly communityController: CommunityController;
 }
 
 export function createApplicationDependencies(
@@ -90,6 +106,35 @@ export function createApplicationDependencies(
     environment.OVERPASS_SEARCH_RADIUS_KM,
     new OverpassStreetGraphMapper(new OpenStreetMapAccessibilityAdapter()),
   );
+  const communityRepository = new PrismaCommunityRepository(
+    prismaClient,
+    new PrismaCommunityMapper(),
+    new ObstacleConsensusPolicy(),
+    new ReputationPolicy(),
+  );
+  const evidenceStorage =
+    environment.SUPABASE_URL !== undefined &&
+    environment.SUPABASE_SERVICE_ROLE_KEY !== undefined
+      ? new SupabaseEvidenceStorage(
+          environment.SUPABASE_URL,
+          environment.SUPABASE_SERVICE_ROLE_KEY,
+          environment.SUPABASE_STORAGE_BUCKET,
+        )
+      : new LocalEvidenceStorage(
+          join(process.cwd(), "uploads"),
+          environment.PUBLIC_API_URL,
+        );
+  const communityController = new CommunityController(
+    new CreatePhysicalObstacleService(communityRepository),
+    new RevisePhysicalObstacleService(communityRepository),
+    new FindObstacleLocationCandidatesService(streetNetworkRepository),
+    new ListCommunityObstaclesService(communityRepository),
+    new GetCommunityObstacleService(communityRepository),
+    new VotePhysicalObstacleService(communityRepository),
+    new RemovePhysicalObstacleVoteService(communityRepository),
+    new GetCommunityProfileService(communityRepository),
+    new StoreObstacleEvidenceService(evidenceStorage, new SharpImageMetadataRemover()),
+  );
   const routePlanningService = new RoutePlanningService(
     streetNetworkRepository,
     new AccessibleRouteFinder(),
@@ -109,5 +154,6 @@ export function createApplicationDependencies(
       refreshTokenCookieManager,
     ),
     authenticationMiddleware: new AuthenticationMiddleware(accessTokenProvider),
+    communityController,
   };
 }
