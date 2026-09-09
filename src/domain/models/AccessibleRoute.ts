@@ -10,6 +10,7 @@ export interface AccessibleRouteData {
   readonly totalCost: number;
   readonly dataCoverage: number;
   readonly warningCodes: readonly AccessibilityWarningCode[];
+  readonly communityObstacleIds: readonly string[];
 }
 
 export class AccessibleRoute {
@@ -19,6 +20,7 @@ export class AccessibleRoute {
   public readonly totalCost: number;
   public readonly dataCoverage: number;
   public readonly warningCodes: readonly AccessibilityWarningCode[];
+  public readonly communityObstacleIds: readonly string[];
 
   public constructor(data: AccessibleRouteData) {
     this.nodes = data.nodes;
@@ -27,6 +29,7 @@ export class AccessibleRoute {
     this.totalCost = data.totalCost;
     this.dataCoverage = Math.min(1, Math.max(0, data.dataCoverage));
     this.warningCodes = data.warningCodes;
+    this.communityObstacleIds = data.communityObstacleIds;
   }
 
   public get distanceMeters(): number {

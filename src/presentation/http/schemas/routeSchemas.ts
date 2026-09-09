@@ -22,6 +22,7 @@ export const routeResponseSchema = z.object({
     profile: z.enum(accessibilityProfileTypes),
     dataCoverage: z.number().min(0).max(1),
     warningCodes: z.array(z.enum(accessibilityWarningCodes)),
+    communityObstacleIds: z.array(z.string()),
   }),
 });
 

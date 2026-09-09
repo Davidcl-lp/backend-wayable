@@ -33,6 +33,8 @@ import { GetCommunityObstacleService, GetCommunityProfileService, ListCommunityO
 import { RemovePhysicalObstacleVoteService, VotePhysicalObstacleService } from "../application/services/community/ObstacleVoteServices.js";
 import { ObstacleConsensusPolicy } from "../domain/services/community/ObstacleConsensusPolicy.js";
 import { ReputationPolicy } from "../domain/services/community/ReputationPolicy.js";
+import { CommunityObstacleGraphAdapter } from "../infrastructure/community/CommunityObstacleGraphAdapter.js";
+import { CommunityEnrichedStreetNetworkRepository } from "../infrastructure/repositories/CommunityEnrichedStreetNetworkRepository.js";
 import { PrismaCommunityMapper } from "../infrastructure/prisma/PrismaCommunityMapper.js";
 import { PrismaCommunityRepository } from "../infrastructure/prisma/PrismaCommunityRepository.js";
 import { CommunityController } from "../presentation/http/controllers/CommunityController.js";
@@ -101,7 +103,7 @@ export function createApplicationDependencies(
       : environment.COOKIE_SECURE === "true",
   );
 
-  const streetNetworkRepository = new OverpassStreetNetworkRepository(
+  const overpassStreetNetworkRepository = new OverpassStreetNetworkRepository(
     environment.OVERPASS_API_URL,
     environment.OVERPASS_SEARCH_RADIUS_KM,
     new OverpassStreetGraphMapper(new OpenStreetMapAccessibilityAdapter()),
@@ -111,6 +113,12 @@ export function createApplicationDependencies(
     new PrismaCommunityMapper(),
     new ObstacleConsensusPolicy(),
     new ReputationPolicy(),
+  );
+  const streetNetworkRepository = new CommunityEnrichedStreetNetworkRepository(
+    overpassStreetNetworkRepository,
+    communityRepository,
+    new CommunityObstacleGraphAdapter(),
+    environment.OVERPASS_SEARCH_RADIUS_KM,
   );
   const evidenceStorage =
     environment.SUPABASE_URL !== undefined &&
@@ -127,7 +135,7 @@ export function createApplicationDependencies(
   const communityController = new CommunityController(
     new CreatePhysicalObstacleService(communityRepository),
     new RevisePhysicalObstacleService(communityRepository),
-    new FindObstacleLocationCandidatesService(streetNetworkRepository),
+    new FindObstacleLocationCandidatesService(overpassStreetNetworkRepository),
     new ListCommunityObstaclesService(communityRepository),
     new GetCommunityObstacleService(communityRepository),
     new VotePhysicalObstacleService(communityRepository),

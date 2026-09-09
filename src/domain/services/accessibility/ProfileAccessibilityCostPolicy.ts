@@ -56,6 +56,18 @@ export class ProfileAccessibilityCostPolicy implements AccessibilityCostPolicy {
     } else if (barrier === "restricted") {
       evaluation.addPenalty(100, "barrier", "uncertain_barrier");
     }
+
+    for (const impact of context.segment.accessibility.routeImpacts ?? []) {
+      if (impact.blockedProfiles.includes(this.profileType)) {
+        evaluation.exclude();
+      } else {
+        evaluation.addPenalty(
+          impact.penaltyMeters,
+          `community_obstacle:${impact.sourceId}`,
+          "community_obstacle_reported",
+        );
+      }
+    }
   }
 
   private applyWheelchairRules(

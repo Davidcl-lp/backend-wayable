@@ -40,6 +40,7 @@ export class RouteController {
           profile: query.accessibilityProfile,
           dataCoverage: route?.dataCoverage ?? 0,
           warningCodes: route?.warningCodes ?? [],
+          communityObstacleIds: route?.communityObstacleIds ?? [],
         },
       });
 
