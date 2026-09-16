@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "test:community-smoke": "node scripts/community-smoke-test.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -24,7 +25,7 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.0",
     "jose": "^6.2.3",
-    "multer": "^2.2.0",
+    "multer": "^2.4.0",
     "sharp": "^0.34.5",
     "zod": "^4.3.6"
   },

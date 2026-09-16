@@ -16,6 +16,7 @@ export const accessibilityWarningCodes = [
   "uncertain_barrier",
   "complex_turn",
   "complex_environment",
+  "community_obstacle_reported",
 ] as const;
 
 export type AccessibilityWarningCode =

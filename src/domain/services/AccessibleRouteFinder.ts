@@ -165,6 +165,7 @@ export class AccessibleRouteFinder {
     const warningCodes = new Set<
       ReturnType<AccessibilityCostPolicy["evaluate"]>["warningCodes"][number]
     >();
+    const communityObstacleIds = new Set<string>();
 
     route.segments.forEach((segment: StreetSegment, index: number): void => {
       const fromNode = route.nodes[index];
@@ -189,6 +190,9 @@ export class AccessibleRouteFinder {
       evaluation.warningCodes.forEach((code): void => {
         warningCodes.add(code);
       });
+      segment.accessibility.routeImpacts?.forEach((impact): void => {
+        communityObstacleIds.add(impact.sourceId);
+      });
     });
 
     return new AccessibleRoute({
@@ -199,6 +203,7 @@ export class AccessibleRouteFinder {
       dataCoverage:
         evaluatedAttributes === 0 ? 1 : knownAttributes / evaluatedAttributes,
       warningCodes: Array.from(warningCodes),
+      communityObstacleIds: Array.from(communityObstacleIds),
     });
   }
 

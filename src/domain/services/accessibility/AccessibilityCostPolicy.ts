@@ -13,6 +13,7 @@ export interface TraversalContext {
 
 export type PenaltyFactor =
   | "barrier"
+  | `community_obstacle:${string}`
   | "wheelchair_limited_access"
   | "surface"
   | "smoothness"

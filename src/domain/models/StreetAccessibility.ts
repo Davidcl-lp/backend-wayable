@@ -1,3 +1,11 @@
+import { AccessibilityProfileType } from "./AccessibilityProfileType.js";
+
+export interface NormalizedRouteImpact {
+  readonly sourceId: string;
+  readonly penaltyMeters: number;
+  readonly blockedProfiles: readonly AccessibilityProfileType[];
+}
+
 export type PedestrianAccess =
   | "allowed"
   | "permissive"
@@ -88,6 +96,7 @@ export interface StreetSegmentAccessibility {
   readonly isTunnel: boolean;
   readonly isIndoor: boolean;
   readonly name?: string;
+  readonly routeImpacts?: readonly NormalizedRouteImpact[];
 }
 
 export interface CrossingAccessibility {
