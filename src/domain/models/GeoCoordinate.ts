@@ -42,6 +42,17 @@ export class GeoCoordinate {
     return earthRadiusMeters * angularDistance;
   }
 
+  public bearingTo(otherCoordinate: GeoCoordinate): number {
+    const originLatitude = GeoCoordinate.toRadians(this.latitude);
+    const destinationLatitude = GeoCoordinate.toRadians(otherCoordinate.latitude);
+    const longitudeDelta = GeoCoordinate.toRadians(otherCoordinate.longitude - this.longitude);
+    const y = Math.sin(longitudeDelta) * Math.cos(destinationLatitude);
+    const x =
+      Math.cos(originLatitude) * Math.sin(destinationLatitude) -
+      Math.sin(originLatitude) * Math.cos(destinationLatitude) * Math.cos(longitudeDelta);
+    return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  }
+
   private static toRadians(degrees: number): number {
     return (degrees * Math.PI) / 180;
   }
