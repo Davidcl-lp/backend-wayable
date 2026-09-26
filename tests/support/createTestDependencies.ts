@@ -26,6 +26,7 @@ import { RemovePhysicalObstacleVoteService, VotePhysicalObstacleService } from "
 import { StoreObstacleEvidenceService } from "../../src/application/services/community/StoreObstacleEvidenceService.js";
 import { SharpImageMetadataRemover } from "../../src/infrastructure/storage/SharpImageMetadataRemover.js";
 import { EvidenceStorage } from "../../src/application/storage/EvidenceStorage.js";
+import { RouteManeuverBuilder } from "../../src/domain/services/RouteManeuverBuilder.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityProfileService } from "../../src/application/services/UpdateAccessibilityProfileService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
@@ -84,6 +85,7 @@ export function createTestDependencies(environment: Environment): ApplicationDep
         new AccessibleRouteFinder(),
         new AccessibilityCostPolicyFactory(),
       ),
+      new RouteManeuverBuilder(),
     ),
     authController: new AuthController(
       new RegisterUserService(userAccountRepository, passwordHasher, sessionIssuer),

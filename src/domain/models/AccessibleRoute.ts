@@ -9,6 +9,7 @@ export interface AccessibleRouteData {
   readonly profile: AccessibilityProfileType;
   readonly totalCost: number;
   readonly dataCoverage: number;
+  readonly segmentDataCoverage: readonly number[];
   readonly warningCodes: readonly AccessibilityWarningCode[];
   readonly communityObstacleIds: readonly string[];
 }
@@ -19,6 +20,7 @@ export class AccessibleRoute {
   public readonly profile: AccessibilityProfileType;
   public readonly totalCost: number;
   public readonly dataCoverage: number;
+  public readonly segmentDataCoverage: readonly number[];
   public readonly warningCodes: readonly AccessibilityWarningCode[];
   public readonly communityObstacleIds: readonly string[];
 
@@ -28,6 +30,7 @@ export class AccessibleRoute {
     this.profile = data.profile;
     this.totalCost = data.totalCost;
     this.dataCoverage = Math.min(1, Math.max(0, data.dataCoverage));
+    this.segmentDataCoverage = data.segmentDataCoverage.map((coverage: number): number => Math.min(1, Math.max(0, coverage)));
     this.warningCodes = data.warningCodes;
     this.communityObstacleIds = data.communityObstacleIds;
   }

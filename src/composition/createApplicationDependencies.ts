@@ -39,6 +39,7 @@ import { PrismaCommunityMapper } from "../infrastructure/prisma/PrismaCommunityM
 import { PrismaCommunityRepository } from "../infrastructure/prisma/PrismaCommunityRepository.js";
 import { CommunityController } from "../presentation/http/controllers/CommunityController.js";
 import { RouteController } from "../presentation/http/controllers/RouteController.js";
+import { RouteManeuverBuilder } from "../domain/services/RouteManeuverBuilder.js";
 import { AuthenticationMiddleware } from "../presentation/http/middleware/AuthenticationMiddleware.js";
 import { RefreshTokenCookieManager } from "../presentation/http/security/RefreshTokenCookieManager.js";
 
@@ -150,7 +151,7 @@ export function createApplicationDependencies(
   );
 
   return {
-    routeController: new RouteController(routePlanningService),
+    routeController: new RouteController(routePlanningService, new RouteManeuverBuilder()),
     authController: new AuthController(
       registerUserService,
       loginUserService,
