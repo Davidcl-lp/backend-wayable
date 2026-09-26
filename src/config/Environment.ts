@@ -25,7 +25,7 @@ const environmentSchema = z
     .string()
     .url()
     .default("http://localhost:12345/api/interpreter"),
-  OVERPASS_SEARCH_RADIUS_KM: z.coerce.number().positive().default(0.3),
+  OVERPASS_SEARCH_RADIUS_KM: z.coerce.number().positive().default(1),
   DATABASE_URL: z
     .string()
     .min(1)
