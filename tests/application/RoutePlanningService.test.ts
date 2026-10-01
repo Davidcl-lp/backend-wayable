@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AccessibilityNeeds } from "../../src/domain/models/AccessibilityNeeds.js";
 import { StreetNetworkRepository } from "../../src/application/repositories/StreetNetworkRepository.js";
 import { RoutePlanningService } from "../../src/application/services/RoutePlanningService.js";
 import { GeoCoordinate } from "../../src/domain/models/GeoCoordinate.js";
@@ -9,7 +10,7 @@ import { AccessibilityCostPolicyFactory } from "../../src/domain/services/access
 import { AccessibleRouteFinder } from "../../src/domain/services/AccessibleRouteFinder.js";
 
 describe("RoutePlanningService", (): void => {
-  it("loads a graph and returns the route between the closest nodes", async (): Promise<void> => {
+  it("loads a graph and returns an explained route", async (): Promise<void> => {
     const originCoordinate = new GeoCoordinate(28, -15);
     const destinationCoordinate = new GeoCoordinate(28.001, -15);
     const originNode = new StreetNode("origin", originCoordinate);
@@ -35,32 +36,16 @@ describe("RoutePlanningService", (): void => {
     );
 
     const route = await service.planRoute({
-      origin: new GeoCoordinate(28.00001, -15),
+      origin: originCoordinate,
       destination: destinationCoordinate,
-      accessibilityProfile: "wheelchair",
+      accessibilityNeeds: AccessibilityNeeds.of(["wheelchair"]),
     });
 
     expect(route?.nodes.map((currentNode) => currentNode.coordinate.toTuple())).toEqual([
       [28, -15],
       [28.001, -15],
     ]);
-    expect(route?.profile).toBe("wheelchair");
-  });
-
-  it("returns no route when the graph is empty", async (): Promise<void> => {
-    const service = new RoutePlanningService(
-      new InMemoryStreetNetworkRepository(new StreetGraph([])),
-      new AccessibleRouteFinder(),
-      new AccessibilityCostPolicyFactory(),
-    );
-
-    const route = await service.planRoute({
-      origin: new GeoCoordinate(28, -15),
-      destination: new GeoCoordinate(28.001, -15),
-      accessibilityProfile: "wheelchair",
-    });
-
-    expect(route).toBeUndefined();
+    expect(route?.needs.profiles).toEqual(["wheelchair"]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { StreetNetworkRepository } from "../repositories/StreetNetworkRepository.js";
 import { AccessibleRoute } from "../../domain/models/AccessibleRoute.js";
-import { AccessibilityProfileType } from "../../domain/models/AccessibilityProfileType.js";
+import { AccessibilityNeeds } from "../../domain/models/AccessibilityNeeds.js";
 import { GeoCoordinate } from "../../domain/models/GeoCoordinate.js";
 import { AccessibilityCostPolicyFactory } from "../../domain/services/accessibility/AccessibilityCostPolicyFactory.js";
 import { AccessibleRouteFinder } from "../../domain/services/AccessibleRouteFinder.js";
@@ -8,7 +8,7 @@ import { AccessibleRouteFinder } from "../../domain/services/AccessibleRouteFind
 export interface RoutePlanningRequest {
   readonly origin: GeoCoordinate;
   readonly destination: GeoCoordinate;
-  readonly accessibilityProfile: AccessibilityProfileType;
+  readonly accessibilityNeeds: AccessibilityNeeds;
 }
 
 export class RoutePlanningService {
@@ -36,7 +36,7 @@ export class RoutePlanningService {
       graph,
       originNode,
       destinationNode,
-      this.costPolicyFactory.create(request.accessibilityProfile),
+      this.costPolicyFactory.create(request.accessibilityNeeds),
     );
   }
 }

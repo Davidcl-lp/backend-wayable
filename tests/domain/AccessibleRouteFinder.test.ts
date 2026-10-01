@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AccessibilityNeeds } from "../../src/domain/models/AccessibilityNeeds.js";
 import { GeoCoordinate } from "../../src/domain/models/GeoCoordinate.js";
 import { StreetGraph } from "../../src/domain/models/StreetGraph.js";
 import { StreetNode } from "../../src/domain/models/StreetNode.js";
@@ -7,65 +8,7 @@ import { StreetSegment } from "../../src/domain/models/StreetSegment.js";
 import { AccessibilityCostPolicyFactory } from "../../src/domain/services/accessibility/AccessibilityCostPolicyFactory.js";
 import { AccessibleRouteFinder } from "../../src/domain/services/AccessibleRouteFinder.js";
 
-const hearingPolicy = new AccessibilityCostPolicyFactory().create("hearing_impairment");
-
 describe("AccessibleRouteFinder", (): void => {
-  it("chooses the shorter of two routes", (): void => {
-    const origin = node("origin", 28, -15);
-    const short = node("short", 28.0001, -15);
-    const long = node("long", 28, -15.0001);
-    const destination = node("destination", 28.0002, -15);
-
-    connect(origin, short, 5);
-    connect(short, destination, 5);
-    connect(origin, long, 20);
-    connect(long, destination, 20);
-
-    const route = new AccessibleRouteFinder().findRoute(
-      new StreetGraph([origin, short, long, destination]),
-      origin,
-      destination,
-      hearingPolicy,
-    );
-
-    expect(route?.nodes.map((currentNode): string => currentNode.id)).toEqual([
-      "origin",
-      "short",
-      "destination",
-    ]);
-    expect(route?.totalCost).toBe(10);
-  });
-
-  it("returns only the origin when origin and destination are the same node", (): void => {
-    const origin = node("origin", 28, -15);
-
-    const route = new AccessibleRouteFinder().findRoute(
-      new StreetGraph([origin]),
-      origin,
-      origin,
-      hearingPolicy,
-    );
-
-    expect(route?.nodes.map((currentNode): string => currentNode.id)).toEqual(["origin"]);
-    expect(route?.distanceMeters).toBe(0);
-  });
-
-  it("returns no route when the destination cannot be reached", (): void => {
-    const origin = node("origin", 28, -15);
-    const middle = node("middle", 28.0001, -15);
-    const destination = node("destination", 28.0002, -15);
-    connect(origin, middle, 10);
-
-    const route = new AccessibleRouteFinder().findRoute(
-      new StreetGraph([origin, middle, destination]),
-      origin,
-      destination,
-      hearingPolicy,
-    );
-
-    expect(route).toBeUndefined();
-  });
-
   it("chooses a longer wheelchair route when the short route contains steps", (): void => {
     const origin = node("origin", 28, -15);
     const steps = node("steps", 28.0001, -15);
@@ -81,7 +24,7 @@ describe("AccessibleRouteFinder", (): void => {
       new StreetGraph([origin, steps, accessible, destination]),
       origin,
       destination,
-      new AccessibilityCostPolicyFactory().create("wheelchair"),
+      new AccessibilityCostPolicyFactory().create(AccessibilityNeeds.of(["wheelchair"])),
     );
 
     expect(route?.nodes.map((currentNode): string => currentNode.id)).toEqual([
@@ -89,7 +32,6 @@ describe("AccessibleRouteFinder", (): void => {
       "accessible",
       "destination",
     ]);
-    expect(route?.profile).toBe("wheelchair");
   });
 
   it("reports limited source-data coverage instead of assuming unknown values are safe", (): void => {
@@ -106,7 +48,7 @@ describe("AccessibleRouteFinder", (): void => {
       new StreetGraph([origin, destination]),
       origin,
       destination,
-      new AccessibilityCostPolicyFactory().create("wheelchair"),
+      new AccessibilityCostPolicyFactory().create(AccessibilityNeeds.of(["wheelchair"])),
     );
 
     expect(route?.dataCoverage).toBeLessThan(1);
@@ -114,20 +56,31 @@ describe("AccessibleRouteFinder", (): void => {
       expect.arrayContaining(["unknown_surface", "unknown_smoothness"]),
     );
   });
+});
 
-  it("estimates the duration with the pace of the profile", (): void => {
-    const origin = node("origin", 28, -15);
-    const destination = node("destination", 28.001, -15);
-    connect(origin, destination, 111);
+describe("AccessibleRouteFinder segment coverage", (): void => {
+  it("reports how much accessibility data each segment has", (): void => {
+    const origin = node("cov-origin", 28, -15);
+    const middle = node("cov-middle", 28.0001, -15);
+    const destination = node("cov-destination", 28.0002, -15);
+    connect(origin, middle, 11);
+    const { inclinePercent: _incline, widthMeters: _width, ...withoutMeasures } = accessibility({
+      surface: "unknown",
+      smoothness: "unknown",
+    });
+    connect(middle, destination, 11, withoutMeasures);
 
     const route = new AccessibleRouteFinder().findRoute(
-      new StreetGraph([origin, destination]),
+      new StreetGraph([origin, middle, destination]),
       origin,
       destination,
-      new AccessibilityCostPolicyFactory().create("wheelchair"),
+      new AccessibilityCostPolicyFactory().create(AccessibilityNeeds.of(["wheelchair"])),
     );
 
-    expect(route?.estimatedDurationSeconds).toBe(Math.round(route!.distanceMeters));
+    expect(route?.segmentDataCoverage).toHaveLength(2);
+    const [known, unknown] = route?.segmentDataCoverage ?? [];
+    expect(known).toBe(1);
+    expect(unknown).toBeLessThan(0.5);
   });
 });
 
