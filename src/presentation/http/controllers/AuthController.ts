@@ -6,7 +6,7 @@ import { LogoutAllSessionsService } from "../../../application/services/LogoutAl
 import { LogoutSessionService } from "../../../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../../../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../../../application/services/RegisterUserService.js";
-import { UpdateAccessibilityProfileService } from "../../../application/services/UpdateAccessibilityProfileService.js";
+import { UpdateAccessibilityNeedsService } from "../../../application/services/UpdateAccessibilityNeedsService.js";
 import {
   AuthenticationContext,
   AuthenticationResult,
@@ -19,8 +19,8 @@ import {
   loginBodySchema,
   RegisterBody,
   registerBodySchema,
-  UpdateAccessibilityProfileBody,
-  updateAccessibilityProfileBodySchema,
+  UpdateAccessibilityNeedsBody,
+  updateAccessibilityNeedsBodySchema,
 } from "../schemas/authSchemas.js";
 import { RefreshTokenCookieManager } from "../security/RefreshTokenCookieManager.js";
 
@@ -32,7 +32,7 @@ export class AuthController {
     private readonly logoutSessionService: LogoutSessionService,
     private readonly logoutAllSessionsService: LogoutAllSessionsService,
     private readonly getCurrentUserService: GetCurrentUserService,
-    private readonly updateAccessibilityProfileService: UpdateAccessibilityProfileService,
+    private readonly updateAccessibilityNeedsService: UpdateAccessibilityNeedsService,
     private readonly refreshTokenCookieManager: RefreshTokenCookieManager,
   ) {}
 
@@ -138,17 +138,19 @@ export class AuthController {
     }
   };
 
-  public updateAccessibilityProfile = async (
+  public updateAccessibilityNeeds = async (
     request: Request,
     response: Response<AuthenticatedUserResponse>,
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const body: UpdateAccessibilityProfileBody =
-        updateAccessibilityProfileBodySchema.parse(request.body);
-      const user = await this.updateAccessibilityProfileService.execute({
+      const body: UpdateAccessibilityNeedsBody = updateAccessibilityNeedsBodySchema.parse(
+        request.body,
+      );
+      const user = await this.updateAccessibilityNeedsService.execute({
         userId: this.getAuthenticatedUserId(request),
-        accessibilityProfile: body.accessibilityProfile,
+        accessibilityProfiles: body.accessibilityProfiles,
+        healthDataConsent: body.healthDataConsent,
       });
       response.status(200).json(this.toUserResponse(user));
     } catch (error: unknown) {
@@ -178,7 +180,9 @@ export class AuthController {
       id: user.id,
       email: user.email,
       displayName: user.displayName,
-      accessibilityProfile: user.accessibilityProfile,
+      accessibilityProfiles: user.accessibilityProfiles,
+      healthDataConsentGrantedAt:
+        user.healthDataConsentGrantedAt?.toISOString() ?? null,
       createdAt: user.createdAt.toISOString(),
     };
   }

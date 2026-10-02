@@ -1,24 +1,27 @@
 import { AuthenticationError } from "../errors/AuthenticationError.js";
 import { UserAccountRepository } from "../repositories/UserAccountRepository.js";
-import { AccessibilityProfileType } from "../../domain/models/AccessibilityProfileType.js";
 import { PublicUserAccount } from "../../domain/models/UserAccount.js";
+import {
+  AccessibilityNeedsChoice,
+  toStoredAccessibilityNeeds,
+} from "./AccessibilityNeedsConsent.js";
 
-export interface UpdateAccessibilityProfileRequest {
+export interface UpdateAccessibilityNeedsRequest extends AccessibilityNeedsChoice {
   readonly userId: string;
-  readonly accessibilityProfile: AccessibilityProfileType | null;
 }
 
-export class UpdateAccessibilityProfileService {
+export class UpdateAccessibilityNeedsService {
   public constructor(
     private readonly userAccountRepository: UserAccountRepository,
+    private readonly now: () => Date = (): Date => new Date(),
   ) {}
 
   public async execute(
-    request: UpdateAccessibilityProfileRequest,
+    request: UpdateAccessibilityNeedsRequest,
   ): Promise<PublicUserAccount> {
-    const user = await this.userAccountRepository.updateAccessibilityProfile(
+    const user = await this.userAccountRepository.updateStoredNeeds(
       request.userId,
-      request.accessibilityProfile,
+      toStoredAccessibilityNeeds(request, this.now()),
     );
 
     if (user === null) {

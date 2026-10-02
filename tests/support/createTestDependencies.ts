@@ -7,6 +7,7 @@ import {
 import { StreetNetworkRepository } from "../../src/application/repositories/StreetNetworkRepository.js";
 import {
   CreateUserAccountData,
+  DeletedAccountData,
   UserAccountRepository,
 } from "../../src/application/repositories/UserAccountRepository.js";
 import { GetCurrentUserService } from "../../src/application/services/GetCurrentUserService.js";
@@ -28,13 +29,13 @@ import { SharpImageMetadataRemover } from "../../src/infrastructure/storage/Shar
 import { EvidenceStorage } from "../../src/application/storage/EvidenceStorage.js";
 import { RouteManeuverBuilder } from "../../src/domain/services/RouteManeuverBuilder.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
-import { UpdateAccessibilityProfileService } from "../../src/application/services/UpdateAccessibilityProfileService.js";
+import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
 import { Environment } from "../../src/config/Environment.js";
 import { AccessibilityProfileType } from "../../src/domain/models/AccessibilityProfileType.js";
 import { AuthSession } from "../../src/domain/models/AuthSession.js";
 import { StreetGraph } from "../../src/domain/models/StreetGraph.js";
-import { UserAccount } from "../../src/domain/models/UserAccount.js";
+import { StoredAccessibilityNeeds, UserAccount } from "../../src/domain/models/UserAccount.js";
 import { AccessibleRouteFinder } from "../../src/domain/services/AccessibleRouteFinder.js";
 import { AccessibilityCostPolicyFactory } from "../../src/domain/services/accessibility/AccessibilityCostPolicyFactory.js";
 import { ArgonPasswordHasher } from "../../src/infrastructure/security/ArgonPasswordHasher.js";
@@ -100,7 +101,7 @@ export function createTestDependencies(environment: Environment): ApplicationDep
       new LogoutSessionService(authSessionRepository, refreshTokenProvider),
       new LogoutAllSessionsService(authSessionRepository),
       new GetCurrentUserService(userAccountRepository),
-      new UpdateAccessibilityProfileService(userAccountRepository),
+      new UpdateAccessibilityNeedsService(userAccountRepository),
       new RefreshTokenCookieManager(false),
     ),
     authenticationMiddleware: new AuthenticationMiddleware(accessTokenProvider),
@@ -108,7 +109,9 @@ export function createTestDependencies(environment: Environment): ApplicationDep
 }
 
 class InMemoryUserAccountRepository implements UserAccountRepository {
-  private users: UserAccount[] = [];
+  private readonly users: UserAccount[] = [];
+  public lastCreatedUser: UserAccount | null = null;
+  public readonly evidenceImageUrlsByUser = new Map<string, readonly string[]>();
 
   public async findById(userId: string): Promise<UserAccount | null> {
     return this.users.find((user: UserAccount): boolean => user.id === userId) ?? null;
@@ -118,31 +121,50 @@ class InMemoryUserAccountRepository implements UserAccountRepository {
     return this.users.find((user: UserAccount): boolean => user.email === email) ?? null;
   }
 
-  public async create(data: CreateUserAccountData): Promise<UserAccount | null> {
+  public async create(
+    data: CreateUserAccountData,
+  ): Promise<UserAccount | null> {
     if (await this.findByEmail(data.email)) {
       return null;
     }
 
     const now = new Date();
-    const user = new UserAccount({ id: randomUUID(), ...data, createdAt: now, updatedAt: now });
+    const user = new UserAccount({
+      id: `user-${this.users.length + 1}`,
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    });
     this.users.push(user);
+    this.lastCreatedUser = user;
     return user;
   }
 
-  public async updateAccessibilityProfile(
+  public async updateStoredNeeds(
     userId: string,
-    accessibilityProfile: AccessibilityProfileType | null,
+    storedNeeds: StoredAccessibilityNeeds | null,
   ): Promise<UserAccount | null> {
-    const user = await this.findById(userId);
-    if (user === null) {
-      return null;
-    }
+    const index = this.users.findIndex((user: UserAccount): boolean => user.id === userId);
+    const current = this.users[index];
+    if (current === undefined) return null;
+    const updated = new UserAccount({ ...current, storedNeeds, updatedAt: new Date() });
+    this.users[index] = updated;
+    return updated;
+  }
 
-    const updatedUser = new UserAccount({ ...user, accessibilityProfile, updatedAt: new Date() });
-    this.users = this.users.map((current: UserAccount): UserAccount =>
-      current.id === userId ? updatedUser : current,
-    );
-    return updatedUser;
+  public async updatePasswordHash(userId: string, passwordHash: string): Promise<boolean> {
+    const index = this.users.findIndex((user: UserAccount): boolean => user.id === userId);
+    const current = this.users[index];
+    if (current === undefined) return false;
+    this.users[index] = new UserAccount({ ...current, passwordHash, updatedAt: new Date() });
+    return true;
+  }
+
+  public async delete(userId: string): Promise<DeletedAccountData | null> {
+    const index = this.users.findIndex((user: UserAccount): boolean => user.id === userId);
+    if (index < 0) return null;
+    this.users.splice(index, 1);
+    return { evidenceImageUrls: this.evidenceImageUrlsByUser.get(userId) ?? [] };
   }
 }
 

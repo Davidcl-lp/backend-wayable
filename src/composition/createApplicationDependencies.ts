@@ -10,7 +10,7 @@ import { LogoutAllSessionsService } from "../application/services/LogoutAllSessi
 import { LogoutSessionService } from "../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../application/services/RegisterUserService.js";
-import { UpdateAccessibilityProfileService } from "../application/services/UpdateAccessibilityProfileService.js";
+import { UpdateAccessibilityNeedsService } from "../application/services/UpdateAccessibilityNeedsService.js";
 import { RoutePlanningService } from "../application/services/RoutePlanningService.js";
 import { SessionIssuer } from "../application/services/SessionIssuer.js";
 import { Environment } from "../config/Environment.js";
@@ -159,7 +159,7 @@ export function createApplicationDependencies(
       logoutSessionService,
       logoutAllSessionsService,
       getCurrentUserService,
-      new UpdateAccessibilityProfileService(userAccountRepository),
+      new UpdateAccessibilityNeedsService(userAccountRepository),
       refreshTokenCookieManager,
     ),
     authenticationMiddleware: new AuthenticationMiddleware(accessTokenProvider),
