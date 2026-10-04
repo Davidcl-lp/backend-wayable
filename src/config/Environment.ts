@@ -44,6 +44,12 @@ const environmentSchema = z
   ),
   SUPABASE_SERVICE_ROLE_KEY: optionalNonEmptyString,
   SUPABASE_STORAGE_BUCKET: z.string().min(1).default("obstacle-evidence"),
+  SMTP_HOST: optionalNonEmptyString,
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: optionalNonEmptyString,
+  SMTP_PASSWORD: optionalNonEmptyString,
+  EMAIL_FROM: z.string().min(3).default("Wayable <no-reply@gowayable.app>"),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
   })
   .superRefine((environment, context): void => {
     if (

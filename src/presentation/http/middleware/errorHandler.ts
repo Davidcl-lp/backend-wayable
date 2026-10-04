@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { StreetNetworkUnavailableError } from "../../../application/errors/StreetNetworkUnavailableError.js";
 import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
 import { EmailAlreadyRegisteredError } from "../../../application/errors/EmailAlreadyRegisteredError.js";
+import { InvalidPasswordResetTokenError } from "../../../application/errors/InvalidPasswordResetTokenError.js";
 import { HealthDataConsentRequiredError } from "../../../application/errors/HealthDataConsentRequiredError.js";
 import { CommunityActionForbiddenError, CommunityResourceNotFoundError, InvalidCommunityRequestError } from "../../../application/errors/CommunityErrors.js";
 import multer from "multer";
@@ -39,6 +40,11 @@ export const errorHandler: ErrorRequestHandler<
 
   if (error instanceof AuthenticationError) {
     response.status(401).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof InvalidPasswordResetTokenError) {
+    response.status(400).json({ error: error.message });
     return;
   }
 

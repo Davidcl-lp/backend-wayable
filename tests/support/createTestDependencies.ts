@@ -28,6 +28,14 @@ import { StoreObstacleEvidenceService } from "../../src/application/services/com
 import { SharpImageMetadataRemover } from "../../src/infrastructure/storage/SharpImageMetadataRemover.js";
 import { EvidenceStorage } from "../../src/application/storage/EvidenceStorage.js";
 import { RouteManeuverBuilder } from "../../src/domain/services/RouteManeuverBuilder.js";
+import { PasswordResetRepository } from "../../src/application/repositories/PasswordResetRepository.js";
+import { RequestPasswordResetService } from "../../src/application/services/RequestPasswordResetService.js";
+import { ResetPasswordService } from "../../src/application/services/ResetPasswordService.js";
+import { PurgeExpiredPasswordResetsService } from "../../src/application/services/PurgeExpiredPasswordResetsService.js";
+import { PasswordResetEmailComposer } from "../../src/application/email/PasswordResetEmailComposer.js";
+import { UnconfiguredEmailSender } from "../../src/infrastructure/email/UnconfiguredEmailSender.js";
+import { SecurePasswordResetTokenProvider } from "../../src/infrastructure/security/SecurePasswordResetTokenProvider.js";
+import { PasswordResetController } from "../../src/presentation/http/controllers/PasswordResetController.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
@@ -67,8 +75,28 @@ export function createTestDependencies(environment: Environment): ApplicationDep
   );
 
   const communityRepository = {} as CommunityRepository;
+  const passwordResetRepository = {} as PasswordResetRepository;
+  const passwordResetTokenProvider = new SecurePasswordResetTokenProvider();
 
   return {
+    passwordResetController: new PasswordResetController(
+      new RequestPasswordResetService(
+        userAccountRepository,
+        passwordResetRepository,
+        passwordResetTokenProvider,
+        new UnconfiguredEmailSender(false),
+        new PasswordResetEmailComposer(environment.FRONTEND_ORIGIN),
+        { linkValidMinutes: environment.PASSWORD_RESET_TTL_MINUTES, minimumSecondsBetweenEmails: 60 },
+      ),
+      new ResetPasswordService(
+        passwordResetRepository,
+        userAccountRepository,
+        authSessionRepository,
+        passwordHasher,
+        passwordResetTokenProvider,
+      ),
+    ),
+    purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
     communityController: new CommunityController(
       new CreatePhysicalObstacleService(communityRepository),
       new RevisePhysicalObstacleService(communityRepository),
