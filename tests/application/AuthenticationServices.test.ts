@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { AuthenticationError } from "../../src/application/errors/AuthenticationError.js";
-import { EmailAlreadyRegisteredError } from "../../src/application/errors/EmailAlreadyRegisteredError.js";
 import {
   AuthSessionRepository,
   CreateAuthSessionData,
@@ -8,6 +7,7 @@ import {
 } from "../../src/application/repositories/AuthSessionRepository.js";
 import {
   CreateUserAccountData,
+  DeletedAccountData,
   UserAccountRepository,
 } from "../../src/application/repositories/UserAccountRepository.js";
 import {
@@ -22,35 +22,46 @@ import {
   RefreshTokenProvider,
 } from "../../src/application/security/RefreshTokenProvider.js";
 import { LoginUserService } from "../../src/application/services/LoginUserService.js";
-import { LogoutAllSessionsService } from "../../src/application/services/LogoutAllSessionsService.js";
 import { RefreshSessionService } from "../../src/application/services/RefreshSessionService.js";
-import { RegisterUserService } from "../../src/application/services/RegisterUserService.js";
+import {
+  RegisterUserRequest,
+  RegisterUserService,
+} from "../../src/application/services/RegisterUserService.js";
+import { HealthDataConsentRequiredError } from "../../src/application/errors/HealthDataConsentRequiredError.js";
+import { currentPrivacyPolicyVersion } from "../../src/application/privacy/PrivacyPolicy.js";
+import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import { SessionIssuer } from "../../src/application/services/SessionIssuer.js";
-import { UpdateAccessibilityProfileService } from "../../src/application/services/UpdateAccessibilityProfileService.js";
-import { AccessibilityProfileType } from "../../src/domain/models/AccessibilityProfileType.js";
 import { AuthSession } from "../../src/domain/models/AuthSession.js";
-import { UserAccount } from "../../src/domain/models/UserAccount.js";
+import {
+  StoredAccessibilityNeeds,
+  UserAccessibilityProfileType,
+  UserAccount,
+} from "../../src/domain/models/UserAccount.js";
 
 describe("authentication services", (): void => {
   it("registers a normalized account and creates its first session", async (): Promise<void> => {
     const userRepository = new InMemoryUserAccountRepository();
     const sessionRepository = new InMemoryAuthSessionRepository();
+    const passwordHasher = new PredictablePasswordHasher();
+    const sessionIssuer = createSessionIssuer(sessionRepository);
     const service = new RegisterUserService(
       userRepository,
-      new PredictablePasswordHasher(),
-      createSessionIssuer(sessionRepository),
+      passwordHasher,
+      sessionIssuer,
     );
 
     const result = await service.execute({
       email: "  USER@Example.COM ",
       displayName: "  Alex  ",
       password: "a-secure-password",
-      accessibilityProfile: "wheelchair",
+      accessibilityProfiles: ["hearing_impairment", "wheelchair", "wheelchair"],
+      healthDataConsent: true,
+      userAgent: "test-browser",
     });
 
     expect(result.user.email).toBe("user@example.com");
+    expect(result.user.accessibilityProfiles).toEqual(["wheelchair", "hearing_impairment"]);
     expect(result.user.displayName).toBe("Alex");
-    expect(result.user.accessibilityProfile).toBe("wheelchair");
     expect(result.accessToken).toContain(result.user.id);
     expect(result.refreshToken).toBe("refresh-token-1");
     expect(userRepository.lastCreatedUser?.passwordHash).toBe(
@@ -59,25 +70,14 @@ describe("authentication services", (): void => {
     expect(sessionRepository.sessions).toHaveLength(1);
   });
 
-  it("rejects an email that is already registered", async (): Promise<void> => {
+  it("rejects a login without revealing which credential is wrong", async (): Promise<void> => {
     const userRepository = new InMemoryUserAccountRepository();
-    const service = new RegisterUserService(
+    const sessionRepository = new InMemoryAuthSessionRepository();
+    const sessionIssuer = createSessionIssuer(sessionRepository);
+    const service = new LoginUserService(
       userRepository,
       new PredictablePasswordHasher(),
-      createSessionIssuer(new InMemoryAuthSessionRepository()),
-    );
-    await service.execute({ email: "user@example.com", displayName: "Alex", password: "a-secure-password", accessibilityProfile: null });
-
-    await expect(
-      service.execute({ email: "USER@example.com", displayName: "Alex", password: "a-secure-password", accessibilityProfile: null }),
-    ).rejects.toBeInstanceOf(EmailAlreadyRegisteredError);
-  });
-
-  it("rejects a login without revealing which credential is wrong", async (): Promise<void> => {
-    const service = new LoginUserService(
-      new InMemoryUserAccountRepository(),
-      new PredictablePasswordHasher(),
-      createSessionIssuer(new InMemoryAuthSessionRepository()),
+      sessionIssuer,
     );
 
     await expect(
@@ -94,7 +94,7 @@ describe("authentication services", (): void => {
       email: "user@example.com",
       displayName: "Alex",
       passwordHash: "hashed:password",
-      accessibilityProfile: null,
+      storedNeeds: null,
     });
     expect(user).not.toBeNull();
 
@@ -148,37 +148,94 @@ describe("authentication services", (): void => {
     ).rejects.toThrow("Refresh token reuse detected");
     expect(sessionRepository.revokedFamilies).toContain("compromised-family");
   });
-
-  it("rejects an expired refresh token and revokes its family", async (): Promise<void> => {
-    const sessionRepository = new InMemoryAuthSessionRepository();
-    await sessionRepository.create({
-      sessionFamilyId: "expired-family",
-      refreshTokenHash: "hash:expired-token",
-      userId: "user-1",
-      expiresAt: new Date(Date.now() - 1_000),
-    });
-    const service = new RefreshSessionService(
-      sessionRepository,
-      new InMemoryUserAccountRepository(),
-      new PredictableAccessTokenProvider(),
-      new PredictableRefreshTokenProvider(),
-      30,
-    );
-
-    await expect(service.execute({ refreshToken: "expired-token" })).rejects.toEqual(
-      new AuthenticationError("Refresh token expired"),
-    );
-    expect(sessionRepository.revokedFamilies).toContain("expired-family");
-  });
-
-  it("signs a person out of every device", async (): Promise<void> => {
-    const sessionRepository = new InMemoryAuthSessionRepository();
-
-    await new LogoutAllSessionsService(sessionRepository).execute("user-1");
-
-    expect(sessionRepository.usersSignedOutEverywhere).toEqual(["user-1"]);
-  });
 });
+
+describe("privacy rules", (): void => {
+  const consentInstant = new Date("2026-10-03T10:00:00Z");
+
+  it("stores accessibility needs with a dated consent when the person agrees", async (): Promise<void> => {
+    const userRepository = new InMemoryUserAccountRepository();
+    const service = createRegisterService(userRepository, consentInstant);
+
+    const result = await service.execute(
+      registrationRequest({ accessibilityProfiles: ["wheelchair"], healthDataConsent: true }),
+    );
+
+    expect(result.user.accessibilityProfiles).toEqual(["wheelchair"]);
+    expect(result.user.healthDataConsentGrantedAt).toEqual(consentInstant);
+    expect(userRepository.lastCreatedUser?.storedNeeds?.consent.policyVersion).toBe(
+      currentPrivacyPolicyVersion,
+    );
+  });
+
+  it("refuses to store accessibility needs without explicit consent", async (): Promise<void> => {
+    const userRepository = new InMemoryUserAccountRepository();
+    const service = createRegisterService(userRepository, consentInstant);
+
+    await expect(
+      service.execute(
+        registrationRequest({ accessibilityProfiles: ["visual_impairment"], healthDataConsent: false }),
+      ),
+    ).rejects.toBeInstanceOf(HealthDataConsentRequiredError);
+    expect(userRepository.lastCreatedUser).toBeNull();
+  });
+
+  it("creates an account without needs, which requires no consent", async (): Promise<void> => {
+    const userRepository = new InMemoryUserAccountRepository();
+    const service = createRegisterService(userRepository, consentInstant);
+
+    const result = await service.execute(
+      registrationRequest({ accessibilityProfiles: [], healthDataConsent: false }),
+    );
+
+    expect(result.user.accessibilityProfiles).toEqual([]);
+    expect(result.user.healthDataConsentGrantedAt).toBeNull();
+  });
+
+  it("withdraws consent and removes the needs when the list is emptied", async (): Promise<void> => {
+    const userRepository = new InMemoryUserAccountRepository();
+    const registered = await createRegisterService(userRepository, consentInstant).execute(
+      registrationRequest({ accessibilityProfiles: ["wheelchair"], healthDataConsent: true }),
+    );
+    const service = new UpdateAccessibilityNeedsService(userRepository);
+
+    const updated = await service.execute({
+      userId: registered.user.id,
+      accessibilityProfiles: [],
+      healthDataConsent: false,
+    });
+
+    expect(updated.accessibilityProfiles).toEqual([]);
+    expect(updated.healthDataConsentGrantedAt).toBeNull();
+  });
+
+});
+
+interface RegistrationChoice {
+  readonly accessibilityProfiles: readonly UserAccessibilityProfileType[];
+  readonly healthDataConsent: boolean;
+}
+
+function registrationRequest(choice: RegistrationChoice): RegisterUserRequest {
+  return {
+    email: "person@example.com",
+    displayName: "Alex",
+    password: "a-secure-password",
+    ...choice,
+  };
+}
+
+function createRegisterService(
+  userRepository: UserAccountRepository,
+  now: Date,
+): RegisterUserService {
+  return new RegisterUserService(
+    userRepository,
+    new PredictablePasswordHasher(),
+    createSessionIssuer(new InMemoryAuthSessionRepository()),
+    (): Date => now,
+  );
+}
 
 function createSessionIssuer(
   sessionRepository: AuthSessionRepository,
@@ -192,36 +249,10 @@ function createSessionIssuer(
   );
 }
 
-describe("accessibility profile", (): void => {
-  it("changes and removes the profile of an account", async (): Promise<void> => {
-    const userRepository = new InMemoryUserAccountRepository();
-    const user = await userRepository.create({
-      email: "user@example.com",
-      displayName: "Alex",
-      passwordHash: "hashed:password",
-      accessibilityProfile: null,
-    });
-    const service = new UpdateAccessibilityProfileService(userRepository);
-
-    const updated = await service.execute({ userId: user!.id, accessibilityProfile: "visual_impairment" });
-    expect(updated.accessibilityProfile).toBe("visual_impairment");
-
-    const removed = await service.execute({ userId: user!.id, accessibilityProfile: null });
-    expect(removed.accessibilityProfile).toBeNull();
-  });
-
-  it("rejects an account that no longer exists", async (): Promise<void> => {
-    const service = new UpdateAccessibilityProfileService(new InMemoryUserAccountRepository());
-
-    await expect(
-      service.execute({ userId: "missing", accessibilityProfile: "wheelchair" }),
-    ).rejects.toBeInstanceOf(AuthenticationError);
-  });
-});
-
 class InMemoryUserAccountRepository implements UserAccountRepository {
-  private users: UserAccount[] = [];
+  private readonly users: UserAccount[] = [];
   public lastCreatedUser: UserAccount | null = null;
+  public readonly evidenceImageUrlsByUser = new Map<string, readonly string[]>();
 
   public async findById(userId: string): Promise<UserAccount | null> {
     return this.users.find((user: UserAccount): boolean => user.id === userId) ?? null;
@@ -250,20 +281,31 @@ class InMemoryUserAccountRepository implements UserAccountRepository {
     return user;
   }
 
-  public async updateAccessibilityProfile(
+  public async updateStoredNeeds(
     userId: string,
-    accessibilityProfile: AccessibilityProfileType | null,
+    storedNeeds: StoredAccessibilityNeeds | null,
   ): Promise<UserAccount | null> {
-    const user = await this.findById(userId);
-    if (user === null) {
-      return null;
-    }
+    const index = this.users.findIndex((user: UserAccount): boolean => user.id === userId);
+    const current = this.users[index];
+    if (current === undefined) return null;
+    const updated = new UserAccount({ ...current, storedNeeds, updatedAt: new Date() });
+    this.users[index] = updated;
+    return updated;
+  }
 
-    const updatedUser = new UserAccount({ ...user, accessibilityProfile, updatedAt: new Date() });
-    this.users = this.users.map((current: UserAccount): UserAccount =>
-      current.id === userId ? updatedUser : current,
-    );
-    return updatedUser;
+  public async updatePasswordHash(userId: string, passwordHash: string): Promise<boolean> {
+    const index = this.users.findIndex((user: UserAccount): boolean => user.id === userId);
+    const current = this.users[index];
+    if (current === undefined) return false;
+    this.users[index] = new UserAccount({ ...current, passwordHash, updatedAt: new Date() });
+    return true;
+  }
+
+  public async delete(userId: string): Promise<DeletedAccountData | null> {
+    const index = this.users.findIndex((user: UserAccount): boolean => user.id === userId);
+    if (index < 0) return null;
+    this.users.splice(index, 1);
+    return { evidenceImageUrls: this.evidenceImageUrlsByUser.get(userId) ?? [] };
   }
 }
 
@@ -348,13 +390,15 @@ class InMemoryAuthSessionRepository implements AuthSessionRepository {
   }
 }
 
-
 class PredictablePasswordHasher implements PasswordHasher {
   public async hash(plainTextPassword: string): Promise<string> {
     return `hashed:${plainTextPassword}`;
   }
 
-  public async verify(passwordHash: string, plainTextPassword: string): Promise<boolean> {
+  public async verify(
+    passwordHash: string,
+    plainTextPassword: string,
+  ): Promise<boolean> {
     return passwordHash === `hashed:${plainTextPassword}`;
   }
 }

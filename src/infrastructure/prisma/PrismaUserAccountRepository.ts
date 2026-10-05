@@ -5,14 +5,25 @@ import {
 } from "@prisma/client";
 import {
   CreateUserAccountData,
+  DeletedAccountData,
   UserAccountRepository,
 } from "../../application/repositories/UserAccountRepository.js";
-import { AccessibilityProfileType } from "../../domain/models/AccessibilityProfileType.js";
-import { UserAccount } from "../../domain/models/UserAccount.js";
+import { AccessibilityNeeds } from "../../domain/models/AccessibilityNeeds.js";
+import {
+  StoredAccessibilityNeeds,
+  UserAccessibilityProfileType,
+  UserAccount,
+} from "../../domain/models/UserAccount.js";
 
 type UserWithProfile = Prisma.UserGetPayload<{
   include: { profile: true };
 }>;
+
+interface StoredNeedsColumns {
+  readonly accessibilityProfiles: PrismaAccessibilityProfileType[];
+  readonly healthDataConsentAt: Date | null;
+  readonly healthDataConsentPolicyVersion: string | null;
+}
 
 export class PrismaUserAccountRepository implements UserAccountRepository {
   public constructor(private readonly prismaClient: PrismaClient) {}
@@ -42,15 +53,7 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
           email: data.email,
           displayName: data.displayName,
           passwordHash: data.passwordHash,
-          ...(data.accessibilityProfile === null
-            ? {}
-            : {
-              profile: {
-                create: {
-                  accessibilityProfile: this.toPrismaProfile(data.accessibilityProfile),
-                },
-              },
-            }),
+          profile: { create: this.toStoredNeedsColumns(data.storedNeeds) },
         },
         include: { profile: true },
       });
@@ -67,40 +70,74 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
     }
   }
 
-  public async updateAccessibilityProfile(
+  public async updateStoredNeeds(
     userId: string,
-    accessibilityProfile: AccessibilityProfileType | null,
+    storedNeeds: StoredAccessibilityNeeds | null,
   ): Promise<UserAccount | null> {
+    const columns = this.toStoredNeedsColumns(storedNeeds);
     try {
-      if (accessibilityProfile === null) {
-        await this.prismaClient.userProfile.deleteMany({ where: { userId } });
-        return await this.findById(userId);
-      }
-
-      const profile = this.toPrismaProfile(accessibilityProfile);
       const user = await this.prismaClient.user.update({
         where: { id: userId },
-        data: {
-          profile: {
-            upsert: {
-              create: { accessibilityProfile: profile },
-              update: { accessibilityProfile: profile },
-            },
-          },
-        },
+        data: { profile: { upsert: { create: columns, update: columns } } },
         include: { profile: true },
       });
       return this.toDomain(user);
     } catch (error: unknown) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2025"
-      ) {
+      if (this.isMissingRecord(error)) {
         return null;
       }
 
       throw error;
     }
+  }
+
+  public async updatePasswordHash(userId: string, passwordHash: string): Promise<boolean> {
+    const result = await this.prismaClient.user.updateMany({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+    return result.count > 0;
+  }
+
+  public async delete(userId: string): Promise<DeletedAccountData | null> {
+    return this.prismaClient.$transaction(
+      async (transaction: Prisma.TransactionClient): Promise<DeletedAccountData | null> => {
+        const evidence = await transaction.obstacleEvidence.findMany({
+          where: { obstacle: { authorId: userId } },
+          select: { imageUrl: true },
+        });
+        const result = await transaction.user.deleteMany({ where: { id: userId } });
+        if (result.count === 0) {
+          return null;
+        }
+        return {
+          evidenceImageUrls: evidence.map(
+            (item: { readonly imageUrl: string }): string => item.imageUrl,
+          ),
+        };
+      },
+    );
+  }
+
+  private toStoredNeedsColumns(
+    storedNeeds: StoredAccessibilityNeeds | null,
+  ): StoredNeedsColumns {
+    if (storedNeeds === null) {
+      return {
+        accessibilityProfiles: [],
+        healthDataConsentAt: null,
+        healthDataConsentPolicyVersion: null,
+      };
+    }
+
+    return {
+      accessibilityProfiles: storedNeeds.needs.profiles.map(
+        (profile: UserAccessibilityProfileType): PrismaAccessibilityProfileType =>
+          this.toPrismaProfile(profile),
+      ),
+      healthDataConsentAt: storedNeeds.consent.grantedAt,
+      healthDataConsentPolicyVersion: storedNeeds.consent.policyVersion,
+    };
   }
 
   private toDomain(user: UserWithProfile): UserAccount {
@@ -109,20 +146,47 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
       email: user.email,
       displayName: user.displayName,
       passwordHash: user.passwordHash,
-      accessibilityProfile:
-        user.profile === null
-          ? null
-          : this.toDomainProfile(user.profile.accessibilityProfile),
+      storedNeeds: user.profile === null ? null : this.toStoredNeeds(user.profile),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     });
   }
 
+  private toStoredNeeds(columns: StoredNeedsColumns): StoredAccessibilityNeeds | null {
+    if (
+      columns.accessibilityProfiles.length === 0 ||
+      columns.healthDataConsentAt === null ||
+      columns.healthDataConsentPolicyVersion === null
+    ) {
+      return null;
+    }
+
+    return {
+      needs: AccessibilityNeeds.of(
+        columns.accessibilityProfiles.map(
+          (profile: PrismaAccessibilityProfileType): UserAccessibilityProfileType =>
+            this.toDomainProfile(profile),
+        ),
+      ),
+      consent: {
+        grantedAt: columns.healthDataConsentAt,
+        policyVersion: columns.healthDataConsentPolicyVersion,
+      },
+    };
+  }
+
+  private isMissingRecord(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    );
+  }
+
   private toPrismaProfile(
-    profile: AccessibilityProfileType,
+    profile: UserAccessibilityProfileType,
   ): PrismaAccessibilityProfileType {
     const profileMapping: Readonly<
-      Record<AccessibilityProfileType, PrismaAccessibilityProfileType>
+      Record<UserAccessibilityProfileType, PrismaAccessibilityProfileType>
     > = {
       wheelchair: "WHEELCHAIR",
       reduced_mobility: "REDUCED_MOBILITY",
@@ -135,9 +199,9 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
 
   private toDomainProfile(
     profile: PrismaAccessibilityProfileType,
-  ): AccessibilityProfileType {
+  ): UserAccessibilityProfileType {
     const profileMapping: Readonly<
-      Record<PrismaAccessibilityProfileType, AccessibilityProfileType>
+      Record<PrismaAccessibilityProfileType, UserAccessibilityProfileType>
     > = {
       WHEELCHAIR: "wheelchair",
       REDUCED_MOBILITY: "reduced_mobility",

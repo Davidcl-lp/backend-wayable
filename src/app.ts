@@ -41,6 +41,7 @@ export function createApp(
     "/api/auth",
     createAuthRouter(
       dependencies.authController,
+      dependencies.passwordResetController,
       dependencies.authenticationMiddleware,
     ),
   );

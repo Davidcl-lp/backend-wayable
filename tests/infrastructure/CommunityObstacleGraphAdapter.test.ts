@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AccessibilityNeeds } from "../../src/domain/models/AccessibilityNeeds.js";
 import { GeoCoordinate } from "../../src/domain/models/GeoCoordinate.js";
 import { PhysicalObstacle, PhysicalObstacleStatus } from "../../src/domain/models/PhysicalObstacle.js";
 import { StreetGraph } from "../../src/domain/models/StreetGraph.js";
@@ -16,7 +17,7 @@ describe("CommunityObstacleGraphAdapter", (): void => {
       enriched,
       enriched.findNodeById(origin.id)!,
       enriched.findNodeById(destination.id)!,
-      new AccessibilityCostPolicyFactory().create("wheelchair"),
+      new AccessibilityCostPolicyFactory().create(AccessibilityNeeds.of(["wheelchair"])),
     );
     expect(route?.warningCodes).toContain("community_obstacle_reported");
     expect(route?.communityObstacleIds).toContain("obstacle-1");
@@ -29,7 +30,7 @@ describe("CommunityObstacleGraphAdapter", (): void => {
       enriched,
       enriched.findNodeById(origin.id)!,
       enriched.findNodeById(destination.id)!,
-      new AccessibilityCostPolicyFactory().create("wheelchair"),
+      new AccessibilityCostPolicyFactory().create(AccessibilityNeeds.of(["wheelchair"])),
     );
     expect(route).toBeUndefined();
   });

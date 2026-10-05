@@ -4,13 +4,42 @@ import { accessibilityWarningCodes } from "../../../domain/models/AccessibilityW
 
 const coordinateFromQuery = z.coerce.number().finite();
 
-export const routeQuerySchema = z.object({
-  originLatitude: coordinateFromQuery.pipe(z.number().min(-90).max(90)),
-  originLongitude: coordinateFromQuery.pipe(z.number().min(-180).max(180)),
-  destinationLatitude: coordinateFromQuery.pipe(z.number().min(-90).max(90)),
-  destinationLongitude: coordinateFromQuery.pipe(z.number().min(-180).max(180)),
-  accessibilityProfile: z.enum(accessibilityProfileTypes),
-});
+const accessibilityProfileListSchema = z
+  .string()
+  .transform((value: string): string[] =>
+    value.split(",").map((profile: string): string => profile.trim()).filter(Boolean),
+  )
+  .pipe(z.array(z.enum(accessibilityProfileTypes)).min(1).max(accessibilityProfileTypes.length));
+
+export const routeQuerySchema = z
+  .object({
+    originLatitude: coordinateFromQuery.pipe(z.number().min(-90).max(90)),
+    originLongitude: coordinateFromQuery.pipe(z.number().min(-180).max(180)),
+    destinationLatitude: coordinateFromQuery.pipe(z.number().min(-90).max(90)),
+    destinationLongitude: coordinateFromQuery.pipe(z.number().min(-180).max(180)),
+    accessibilityProfiles: accessibilityProfileListSchema.optional(),
+    accessibilityProfile: z.enum(accessibilityProfileTypes).optional(),
+  })
+  .transform((query, context) => {
+    const profiles =
+      query.accessibilityProfiles ??
+      (query.accessibilityProfile === undefined ? undefined : [query.accessibilityProfile]);
+    if (profiles === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["accessibilityProfiles"],
+        message: "At least one accessibility profile is required.",
+      });
+      return z.NEVER;
+    }
+    return {
+      originLatitude: query.originLatitude,
+      originLongitude: query.originLongitude,
+      destinationLatitude: query.destinationLatitude,
+      destinationLongitude: query.destinationLongitude,
+      accessibilityProfiles: profiles,
+    };
+  });
 
 const coordinateTupleSchema = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]);
 
@@ -41,7 +70,7 @@ export const routeResponseSchema = z.object({
   distanceMeters: z.number().nonnegative(),
   estimatedDurationSeconds: z.number().int().nonnegative(),
   accessibility: z.object({
-    profile: z.enum(accessibilityProfileTypes),
+    profiles: z.array(z.enum(accessibilityProfileTypes)).min(1),
     dataCoverage: z.number().min(0).max(1),
     warningCodes: z.array(z.enum(accessibilityWarningCodes)),
     communityObstacleIds: z.array(z.string()),

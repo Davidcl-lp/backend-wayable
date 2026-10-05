@@ -1,6 +1,16 @@
 import { PrismaClient } from "@prisma/client";
 import { join } from "node:path";
 import { StoreObstacleEvidenceService } from "../application/services/community/StoreObstacleEvidenceService.js";
+import { PurgeExpiredPasswordResetsService } from "../application/services/PurgeExpiredPasswordResetsService.js";
+import { RequestPasswordResetService } from "../application/services/RequestPasswordResetService.js";
+import { ResetPasswordService } from "../application/services/ResetPasswordService.js";
+import { PasswordResetEmailComposer } from "../application/email/PasswordResetEmailComposer.js";
+import { EmailSender } from "../application/email/EmailSender.js";
+import { SmtpEmailSender } from "../infrastructure/email/SmtpEmailSender.js";
+import { UnconfiguredEmailSender } from "../infrastructure/email/UnconfiguredEmailSender.js";
+import { PrismaPasswordResetRepository } from "../infrastructure/prisma/PrismaPasswordResetRepository.js";
+import { SecurePasswordResetTokenProvider } from "../infrastructure/security/SecurePasswordResetTokenProvider.js";
+import { PasswordResetController } from "../presentation/http/controllers/PasswordResetController.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
 import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
@@ -10,7 +20,7 @@ import { LogoutAllSessionsService } from "../application/services/LogoutAllSessi
 import { LogoutSessionService } from "../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../application/services/RegisterUserService.js";
-import { UpdateAccessibilityProfileService } from "../application/services/UpdateAccessibilityProfileService.js";
+import { UpdateAccessibilityNeedsService } from "../application/services/UpdateAccessibilityNeedsService.js";
 import { RoutePlanningService } from "../application/services/RoutePlanningService.js";
 import { SessionIssuer } from "../application/services/SessionIssuer.js";
 import { Environment } from "../config/Environment.js";
@@ -48,6 +58,8 @@ export interface ApplicationDependencies {
   readonly authController: AuthController;
   readonly authenticationMiddleware: AuthenticationMiddleware;
   readonly communityController: CommunityController;
+  readonly passwordResetController: PasswordResetController;
+  readonly purgeExpiredPasswordResetsService: PurgeExpiredPasswordResetsService;
 }
 
 export function createApplicationDependencies(
@@ -150,7 +162,29 @@ export function createApplicationDependencies(
     new AccessibilityCostPolicyFactory(),
   );
 
+  const passwordResetRepository = new PrismaPasswordResetRepository(prismaClient);
+  const passwordResetTokenProvider = new SecurePasswordResetTokenProvider();
+  const passwordResetController = new PasswordResetController(
+    new RequestPasswordResetService(
+      userAccountRepository,
+      passwordResetRepository,
+      passwordResetTokenProvider,
+      createEmailSender(environment),
+      new PasswordResetEmailComposer(environment.FRONTEND_ORIGIN),
+      { linkValidMinutes: environment.PASSWORD_RESET_TTL_MINUTES, minimumSecondsBetweenEmails: 60 },
+    ),
+    new ResetPasswordService(
+      passwordResetRepository,
+      userAccountRepository,
+      authSessionRepository,
+      passwordHasher,
+      passwordResetTokenProvider,
+    ),
+  );
+
   return {
+    passwordResetController,
+    purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
     routeController: new RouteController(routePlanningService, new RouteManeuverBuilder()),
     authController: new AuthController(
       registerUserService,
@@ -159,10 +193,28 @@ export function createApplicationDependencies(
       logoutSessionService,
       logoutAllSessionsService,
       getCurrentUserService,
-      new UpdateAccessibilityProfileService(userAccountRepository),
+      new UpdateAccessibilityNeedsService(userAccountRepository),
       refreshTokenCookieManager,
     ),
     authenticationMiddleware: new AuthenticationMiddleware(accessTokenProvider),
     communityController,
   };
+}
+
+function createEmailSender(environment: Environment): EmailSender {
+  if (
+    environment.SMTP_HOST === undefined ||
+    environment.SMTP_USER === undefined ||
+    environment.SMTP_PASSWORD === undefined
+  ) {
+    return new UnconfiguredEmailSender(environment.NODE_ENV === "production");
+  }
+
+  return new SmtpEmailSender({
+    host: environment.SMTP_HOST,
+    port: environment.SMTP_PORT,
+    user: environment.SMTP_USER,
+    password: environment.SMTP_PASSWORD,
+    from: environment.EMAIL_FROM,
+  });
 }

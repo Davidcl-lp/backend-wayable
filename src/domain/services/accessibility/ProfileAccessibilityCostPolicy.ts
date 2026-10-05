@@ -1,3 +1,4 @@
+import { AccessibilityNeeds } from "../../models/AccessibilityNeeds.js";
 import { AccessibilityProfileType } from "../../models/AccessibilityProfileType.js";
 import { StreetSegmentAccessibility } from "../../models/StreetAccessibility.js";
 import {
@@ -8,7 +9,11 @@ import {
 import { TraversalEvaluationBuilder } from "./TraversalEvaluationBuilder.js";
 
 export class ProfileAccessibilityCostPolicy implements AccessibilityCostPolicy {
-  public constructor(public readonly profileType: AccessibilityProfileType) {}
+  public readonly needs: AccessibilityNeeds;
+
+  public constructor(public readonly profileType: AccessibilityProfileType) {
+    this.needs = AccessibilityNeeds.of([profileType]);
+  }
 
   public evaluate(context: TraversalContext): TraversalEvaluation {
     const evaluation = new TraversalEvaluationBuilder(

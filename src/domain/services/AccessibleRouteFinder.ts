@@ -202,7 +202,7 @@ export class AccessibleRouteFinder {
     return new AccessibleRoute({
       nodes: route.nodes,
       segments: route.segments,
-      profile: costPolicy.profileType,
+      needs: costPolicy.needs,
       totalCost,
       dataCoverage:
         evaluatedAttributes === 0 ? 1 : knownAttributes / evaluatedAttributes,
