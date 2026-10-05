@@ -18,7 +18,15 @@ export function createAuthRouter(
     message: { error: "Too many authentication attempts" },
   });
 
-  router.post("/password-reset", authenticationRateLimiter, passwordResetController.request);
+  const passwordResetRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1_000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many password reset requests" },
+  });
+
+  router.post("/password-reset", passwordResetRateLimiter, passwordResetController.request);
   router.post("/password-reset/confirm", authenticationRateLimiter, passwordResetController.confirm);
   router.post("/register", authenticationRateLimiter, authController.register);
   router.post("/login", authenticationRateLimiter, authController.login);
