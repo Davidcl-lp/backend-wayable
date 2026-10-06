@@ -11,6 +11,14 @@ import { UnconfiguredEmailSender } from "../infrastructure/email/UnconfiguredEma
 import { PrismaPasswordResetRepository } from "../infrastructure/prisma/PrismaPasswordResetRepository.js";
 import { SecurePasswordResetTokenProvider } from "../infrastructure/security/SecurePasswordResetTokenProvider.js";
 import { PasswordResetController } from "../presentation/http/controllers/PasswordResetController.js";
+import { GetPlaceDetailsService } from "../application/services/GetPlaceDetailsService.js";
+import { CachedPlaceDetailsRepository } from "../infrastructure/cache/CachedPlaceDetailsRepository.js";
+import { CachedPlacePhotoProvider } from "../infrastructure/cache/CachedPlacePhotoProvider.js";
+import { OpeningHoursEvaluator } from "../infrastructure/openinghours/OpeningHoursEvaluator.js";
+import { OpenStreetMapPlaceMapper } from "../infrastructure/overpass/OpenStreetMapPlaceMapper.js";
+import { OverpassPlaceDetailsRepository } from "../infrastructure/overpass/OverpassPlaceDetailsRepository.js";
+import { WikimediaPhotoProvider } from "../infrastructure/wikimedia/WikimediaPhotoProvider.js";
+import { PlaceController } from "../presentation/http/controllers/PlaceController.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
 import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
@@ -59,6 +67,7 @@ export interface ApplicationDependencies {
   readonly authenticationMiddleware: AuthenticationMiddleware;
   readonly communityController: CommunityController;
   readonly passwordResetController: PasswordResetController;
+  readonly placeController: PlaceController;
   readonly purgeExpiredPasswordResetsService: PurgeExpiredPasswordResetsService;
 }
 
@@ -182,8 +191,30 @@ export function createApplicationDependencies(
     ),
   );
 
+  const placeMapper = new OpenStreetMapPlaceMapper(
+    new OpeningHoursEvaluator({
+      latitude: 28.1,
+      longitude: -15.43,
+      countryCode: "es",
+      state: "Canarias",
+      timeZone: "Atlantic/Canary",
+    }),
+  );
+  const placeDetailsRepository = new CachedPlaceDetailsRepository(
+    new OverpassPlaceDetailsRepository(environment.OVERPASS_API_URL, placeMapper),
+    5 * 60 * 1_000,
+    500,
+  );
+  const placeController = new PlaceController(
+    new GetPlaceDetailsService(
+      placeDetailsRepository,
+      new CachedPlacePhotoProvider(new WikimediaPhotoProvider(), 24 * 60 * 60 * 1_000, 1_000),
+    ),
+  );
+
   return {
     passwordResetController,
+    placeController,
     purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
     routeController: new RouteController(routePlanningService, new RouteManeuverBuilder()),
     authController: new AuthController(

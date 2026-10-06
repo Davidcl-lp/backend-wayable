@@ -36,6 +36,9 @@ import { PasswordResetEmailComposer } from "../../src/application/email/Password
 import { UnconfiguredEmailSender } from "../../src/infrastructure/email/UnconfiguredEmailSender.js";
 import { SecurePasswordResetTokenProvider } from "../../src/infrastructure/security/SecurePasswordResetTokenProvider.js";
 import { PasswordResetController } from "../../src/presentation/http/controllers/PasswordResetController.js";
+import { PlaceController } from "../../src/presentation/http/controllers/PlaceController.js";
+import { GetPlaceDetailsService } from "../../src/application/services/GetPlaceDetailsService.js";
+import { PlaceDetailsRepository, PlacePhotoProvider } from "../../src/application/repositories/PlaceDetailsRepository.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
@@ -79,6 +82,9 @@ export function createTestDependencies(environment: Environment): ApplicationDep
   const passwordResetTokenProvider = new SecurePasswordResetTokenProvider();
 
   return {
+    placeController: new PlaceController(
+      new GetPlaceDetailsService({} as PlaceDetailsRepository, {} as PlacePhotoProvider),
+    ),
     passwordResetController: new PasswordResetController(
       new RequestPasswordResetService(
         userAccountRepository,
