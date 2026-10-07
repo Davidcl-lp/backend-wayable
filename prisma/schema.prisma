@@ -80,6 +80,7 @@ model User {
   reputation   UserReputation?
   reputationEvents ReputationEvent[]
   passwordResetTokens PasswordResetToken[]
+  placeReviews PlaceReview[]
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 }
@@ -252,5 +253,19 @@ model ReputationEvent {
 
   @@index([userId, createdAt])
   @@index([obstacleId])
+}
+
+model PlaceReview {
+  id                  String   @id @default(cuid())
+  placeId             String
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessibilityRating Int
+  comment             String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([placeId, userId])
+  @@index([placeId, updatedAt])
 }
 

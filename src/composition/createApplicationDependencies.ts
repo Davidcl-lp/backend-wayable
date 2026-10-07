@@ -19,6 +19,13 @@ import { OpenStreetMapPlaceMapper } from "../infrastructure/overpass/OpenStreetM
 import { OverpassPlaceDetailsRepository } from "../infrastructure/overpass/OverpassPlaceDetailsRepository.js";
 import { WikimediaPhotoProvider } from "../infrastructure/wikimedia/WikimediaPhotoProvider.js";
 import { PlaceController } from "../presentation/http/controllers/PlaceController.js";
+import {
+  DeletePlaceReviewService,
+  ListPlaceReviewsService,
+  WritePlaceReviewService,
+} from "../application/services/PlaceReviewServices.js";
+import { PrismaPlaceReviewRepository } from "../infrastructure/prisma/PrismaPlaceReviewRepository.js";
+import { PlaceReviewController } from "../presentation/http/controllers/PlaceReviewController.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
 import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
@@ -68,6 +75,7 @@ export interface ApplicationDependencies {
   readonly communityController: CommunityController;
   readonly passwordResetController: PasswordResetController;
   readonly placeController: PlaceController;
+  readonly placeReviewController: PlaceReviewController;
   readonly purgeExpiredPasswordResetsService: PurgeExpiredPasswordResetsService;
 }
 
@@ -211,10 +219,17 @@ export function createApplicationDependencies(
       new CachedPlacePhotoProvider(new WikimediaPhotoProvider(), 24 * 60 * 60 * 1_000, 1_000),
     ),
   );
+  const placeReviewRepository = new PrismaPlaceReviewRepository(prismaClient);
+  const placeReviewController = new PlaceReviewController(
+    new ListPlaceReviewsService(placeReviewRepository),
+    new WritePlaceReviewService(placeReviewRepository, placeDetailsRepository),
+    new DeletePlaceReviewService(placeReviewRepository),
+  );
 
   return {
     passwordResetController,
     placeController,
+    placeReviewController,
     purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
     routeController: new RouteController(routePlanningService, new RouteManeuverBuilder()),
     authController: new AuthController(

@@ -49,6 +49,8 @@ export function createApp(
   app.use("/api/routes", createRouteRouter(dependencies.routeController));
   app.use("/api/place-details", createPlaceRouter(
       dependencies.placeController,
+      dependencies.placeReviewController,
+      dependencies.authenticationMiddleware,
     ));
   app.use(
     "/api/obstacles",
