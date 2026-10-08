@@ -20,8 +20,10 @@ import { OverpassPlaceDetailsRepository } from "../infrastructure/overpass/Overp
 import { WikimediaPhotoProvider } from "../infrastructure/wikimedia/WikimediaPhotoProvider.js";
 import { PlaceController } from "../presentation/http/controllers/PlaceController.js";
 import {
+  BackfillReviewedPlacesService,
   DeletePlaceReviewService,
   ListPlaceReviewsService,
+  ListRatedPlacesService,
   WritePlaceReviewService,
 } from "../application/services/PlaceReviewServices.js";
 import { PrismaPlaceReviewRepository } from "../infrastructure/prisma/PrismaPlaceReviewRepository.js";
@@ -76,6 +78,7 @@ export interface ApplicationDependencies {
   readonly passwordResetController: PasswordResetController;
   readonly placeController: PlaceController;
   readonly placeReviewController: PlaceReviewController;
+  readonly backfillReviewedPlacesService: BackfillReviewedPlacesService;
   readonly purgeExpiredPasswordResetsService: PurgeExpiredPasswordResetsService;
 }
 
@@ -224,12 +227,14 @@ export function createApplicationDependencies(
     new ListPlaceReviewsService(placeReviewRepository),
     new WritePlaceReviewService(placeReviewRepository, placeDetailsRepository),
     new DeletePlaceReviewService(placeReviewRepository),
+    new ListRatedPlacesService(placeReviewRepository),
   );
 
   return {
     passwordResetController,
     placeController,
     placeReviewController,
+    backfillReviewedPlacesService: new BackfillReviewedPlacesService(placeReviewRepository, placeDetailsRepository),
     purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
     routeController: new RouteController(routePlanningService, new RouteManeuverBuilder()),
     authController: new AuthController(

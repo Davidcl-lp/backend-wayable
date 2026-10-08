@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import { InvalidPlaceReviewError, PlaceNotFoundError } from "../../src/application/errors/PlaceErrors.js";
 import { FoundPlace, PlaceDetailsRepository } from "../../src/application/repositories/PlaceDetailsRepository.js";
 import {
+  MapArea,
   PlaceReviewPage,
   PlaceReviewRepository,
   SavePlaceReviewData,
 } from "../../src/application/repositories/PlaceReviewRepository.js";
 import {
+  BackfillReviewedPlacesService,
   DeletePlaceReviewService,
   ListPlaceReviewsService,
+  ListRatedPlacesService,
   WritePlaceReviewService,
 } from "../../src/application/services/PlaceReviewServices.js";
 import { GeoCoordinate } from "../../src/domain/models/GeoCoordinate.js";
@@ -17,6 +20,7 @@ import {
   normalizeReviewComment,
   PlaceReview,
   PlaceReviewSummary,
+  RatedPlace,
   ReviewedPlaceSnapshot,
 } from "../../src/domain/models/PlaceReview.js";
 
@@ -83,6 +87,56 @@ describe("place review services", (): void => {
   });
 });
 
+describe("rated places map", (): void => {
+  const area: MapArea = { south: 28.0, west: -15.5, north: 28.2, east: -15.3 };
+
+  it("shows reviewed places in the visible area with their rating", async (): Promise<void> => {
+    const reviews = new InMemoryPlaceReviewRepository();
+    const write = new WritePlaceReviewService(reviews, new KnownPlaces(["node-1"]));
+    await write.execute({ placeId: "node-1", authorId: "ana", rating: 4 });
+    await write.execute({ placeId: "node-1", authorId: "luis", rating: 5 });
+
+    const places = await new ListRatedPlacesService(reviews).execute(area);
+
+    expect(places).toEqual([{
+      placeId: "node-1",
+      name: "Sitio",
+      category: null,
+      latitude: 28.1,
+      longitude: -15.4,
+      summary: { reviewCount: 2, averageRating: 4.5 },
+    }]);
+  });
+
+  it("returns nothing when the map is zoomed out over a whole island", async (): Promise<void> => {
+    const reviews = new InMemoryPlaceReviewRepository();
+    await new WritePlaceReviewService(reviews, new KnownPlaces(["node-1"])).execute({
+      placeId: "node-1",
+      authorId: "ana",
+      rating: 4,
+    });
+
+    const places = await new ListRatedPlacesService(reviews).execute({ south: 27.7, west: -15.9, north: 28.2, east: -15.3 });
+
+    expect(places).toEqual([]);
+  });
+
+  it("records places that were reviewed before their position was stored", async (): Promise<void> => {
+    const reviews = new InMemoryPlaceReviewRepository();
+    await new WritePlaceReviewService(reviews, new KnownPlaces(["node-1"])).execute({
+      placeId: "node-1",
+      authorId: "ana",
+      rating: 3,
+    });
+    reviews.forgetPlaces();
+
+    const recorded = await new BackfillReviewedPlacesService(reviews, new KnownPlaces(["node-1"])).execute();
+
+    expect(recorded).toBe(1);
+    expect(await new ListRatedPlacesService(reviews).execute(area)).toHaveLength(1);
+  });
+});
+
 class KnownPlaces implements PlaceDetailsRepository {
   public constructor(private readonly placeIds: readonly string[]) {}
 
@@ -107,6 +161,26 @@ class InMemoryPlaceReviewRepository implements PlaceReviewRepository {
 
   public forgetPlaces(): void {
     this.places.clear();
+  }
+
+  public async findRatedPlaces(area: MapArea, limit: number): Promise<RatedPlace[]> {
+    const rated: RatedPlace[] = [];
+    for (const place of this.places.values()) {
+      const inside = place.latitude >= area.south && place.latitude <= area.north &&
+        place.longitude >= area.west && place.longitude <= area.east;
+      const summary = await this.summarize(place.placeId);
+      if (inside && summary.reviewCount > 0) rated.push({ ...place, summary });
+    }
+    return rated.slice(0, limit);
+  }
+
+  public async findPlacesWithoutSnapshot(limit: number): Promise<string[]> {
+    const placeIds = [...new Set(this.reviews.map((review: PlaceReview): string => review.placeId))];
+    return placeIds.filter((placeId: string): boolean => !this.places.has(placeId)).slice(0, limit);
+  }
+
+  public async recordPlace(place: ReviewedPlaceSnapshot): Promise<void> {
+    this.places.set(place.placeId, place);
   }
 
   public async save(data: SavePlaceReviewData): Promise<PlaceReview> {

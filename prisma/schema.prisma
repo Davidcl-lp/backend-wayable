@@ -269,3 +269,14 @@ model PlaceReview {
   @@index([placeId, updatedAt])
 }
 
+model ReviewedPlace {
+  placeId   String   @id
+  name      String
+  category  String?
+  latitude  Float
+  longitude Float
+  updatedAt DateTime @updatedAt
+
+  @@index([latitude, longitude])
+}
+

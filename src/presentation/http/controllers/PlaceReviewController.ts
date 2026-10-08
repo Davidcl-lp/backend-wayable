@@ -4,6 +4,7 @@ import { AuthenticationError } from "../../../application/errors/AuthenticationE
 import {
   DeletePlaceReviewService,
   ListPlaceReviewsService,
+  ListRatedPlacesService,
   WritePlaceReviewService,
 } from "../../../application/services/PlaceReviewServices.js";
 import {
@@ -12,6 +13,7 @@ import {
   minimumAccessibilityRating,
   PlaceReview,
   PlaceReviewSummary,
+  RatedPlace,
 } from "../../../domain/models/PlaceReview.js";
 
 const placeIdSchema = z.string().regex(/^(node|way|relation)-\d{1,15}$/);
@@ -48,6 +50,7 @@ export interface PlaceReviewsResponse {
 }
 
 export interface RatedPlacesResponse {
+  readonly places: readonly RatedPlace[];
 }
 
 export class PlaceReviewController {
@@ -55,7 +58,23 @@ export class PlaceReviewController {
     private readonly listPlaceReviewsService: ListPlaceReviewsService,
     private readonly writePlaceReviewService: WritePlaceReviewService,
     private readonly deletePlaceReviewService: DeletePlaceReviewService,
+    private readonly listRatedPlacesService: ListRatedPlacesService,
   ) {}
+
+  public listRated = async (
+    request: Request,
+    response: Response<RatedPlacesResponse>,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const area = areaQuerySchema.parse(request.query);
+      const places = await this.listRatedPlacesService.execute(area);
+      response.set("Cache-Control", "public, max-age=60");
+      response.status(200).json({ places });
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
 
   public list = async (
     request: Request,

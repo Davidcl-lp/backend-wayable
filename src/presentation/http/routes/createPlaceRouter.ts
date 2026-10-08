@@ -26,6 +26,7 @@ export function createPlaceRouter(
     message: { error: "Too many review changes" },
   });
 
+  placeRouter.get("/rated", placeDetailsRateLimiter, placeReviewController.listRated);
   placeRouter.get("/:placeId", placeDetailsRateLimiter, placeController.getPlaceDetails);
   placeRouter.get("/:placeId/reviews", placeDetailsRateLimiter, placeReviewController.list);
   placeRouter.put(

@@ -1,6 +1,7 @@
 import { InvalidPlaceReviewError, PlaceNotFoundError } from "../errors/PlaceErrors.js";
 import { FoundPlace, PlaceDetailsRepository } from "../repositories/PlaceDetailsRepository.js";
 import {
+  MapArea,
   PlaceReviewPage,
   PlaceReviewRepository,
 } from "../repositories/PlaceReviewRepository.js";
@@ -9,6 +10,7 @@ import {
   normalizeReviewComment,
   PlaceReview,
   PlaceReviewSummary,
+  RatedPlace,
   ReviewedPlaceSnapshot,
 } from "../../domain/models/PlaceReview.js";
 
@@ -76,6 +78,36 @@ export class DeletePlaceReviewService {
 
 const maximumAreaSpanDegrees = 0.4;
 const maximumRatedPlaces = 300;
+
+export class ListRatedPlacesService {
+  public constructor(private readonly reviewRepository: PlaceReviewRepository) {}
+
+  public execute(area: MapArea): Promise<RatedPlace[]> {
+    if (area.north - area.south > maximumAreaSpanDegrees || area.east - area.west > maximumAreaSpanDegrees) {
+      return Promise.resolve([]);
+    }
+    return this.reviewRepository.findRatedPlaces(area, maximumRatedPlaces);
+  }
+}
+
+export class BackfillReviewedPlacesService {
+  public constructor(
+    private readonly reviewRepository: PlaceReviewRepository,
+    private readonly placeDetailsRepository: PlaceDetailsRepository,
+  ) {}
+
+  public async execute(): Promise<number> {
+    const placeIds = await this.reviewRepository.findPlacesWithoutSnapshot(100);
+    let recorded = 0;
+    for (const placeId of placeIds) {
+      const place = await this.placeDetailsRepository.findById(placeId).catch((): null => null);
+      if (place === null) continue;
+      await this.reviewRepository.recordPlace(toSnapshot(place));
+      recorded += 1;
+    }
+    return recorded;
+  }
+}
 
 function toSnapshot(place: FoundPlace): ReviewedPlaceSnapshot {
   return {

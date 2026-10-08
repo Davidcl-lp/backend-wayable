@@ -40,7 +40,7 @@ import { PlaceController } from "../../src/presentation/http/controllers/PlaceCo
 import { GetPlaceDetailsService } from "../../src/application/services/GetPlaceDetailsService.js";
 import { PlaceDetailsRepository, PlacePhotoProvider } from "../../src/application/repositories/PlaceDetailsRepository.js";
 import { PlaceReviewController } from "../../src/presentation/http/controllers/PlaceReviewController.js";
-import { DeletePlaceReviewService, ListPlaceReviewsService, WritePlaceReviewService } from "../../src/application/services/PlaceReviewServices.js";
+import { BackfillReviewedPlacesService, DeletePlaceReviewService, ListPlaceReviewsService, ListRatedPlacesService, WritePlaceReviewService } from "../../src/application/services/PlaceReviewServices.js";
 import { PlaceReviewRepository } from "../../src/application/repositories/PlaceReviewRepository.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
@@ -92,7 +92,9 @@ export function createTestDependencies(environment: Environment): ApplicationDep
       new ListPlaceReviewsService({} as PlaceReviewRepository),
       new WritePlaceReviewService({} as PlaceReviewRepository, {} as PlaceDetailsRepository),
       new DeletePlaceReviewService({} as PlaceReviewRepository),
+      new ListRatedPlacesService({} as PlaceReviewRepository),
     ),
+    backfillReviewedPlacesService: new BackfillReviewedPlacesService({} as PlaceReviewRepository, {} as PlaceDetailsRepository),
     passwordResetController: new PasswordResetController(
       new RequestPasswordResetService(
         userAccountRepository,
