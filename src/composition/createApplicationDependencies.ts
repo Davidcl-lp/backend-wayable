@@ -28,6 +28,13 @@ import {
 } from "../application/services/PlaceReviewServices.js";
 import { PrismaPlaceReviewRepository } from "../infrastructure/prisma/PrismaPlaceReviewRepository.js";
 import { PlaceReviewController } from "../presentation/http/controllers/PlaceReviewController.js";
+import {
+  AnswerPlaceQuestionService,
+  GetOwnPlaceAnswersService,
+  GetPlaceAnswersService,
+} from "../application/services/PlaceAnswerServices.js";
+import { PrismaPlaceAnswerRepository } from "../infrastructure/prisma/PrismaPlaceAnswerRepository.js";
+import { PlaceAnswerController } from "../presentation/http/controllers/PlaceAnswerController.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
 import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
@@ -78,6 +85,7 @@ export interface ApplicationDependencies {
   readonly passwordResetController: PasswordResetController;
   readonly placeController: PlaceController;
   readonly placeReviewController: PlaceReviewController;
+  readonly placeAnswerController: PlaceAnswerController;
   readonly backfillReviewedPlacesService: BackfillReviewedPlacesService;
   readonly purgeExpiredPasswordResetsService: PurgeExpiredPasswordResetsService;
 }
@@ -229,11 +237,19 @@ export function createApplicationDependencies(
     new DeletePlaceReviewService(placeReviewRepository),
     new ListRatedPlacesService(placeReviewRepository),
   );
+  const placeAnswerRepository = new PrismaPlaceAnswerRepository(prismaClient);
+  const getPlaceAnswersService = new GetPlaceAnswersService(placeAnswerRepository);
+  const placeAnswerController = new PlaceAnswerController(
+    getPlaceAnswersService,
+    new GetOwnPlaceAnswersService(placeAnswerRepository),
+    new AnswerPlaceQuestionService(placeAnswerRepository, placeDetailsRepository, getPlaceAnswersService),
+  );
 
   return {
     passwordResetController,
     placeController,
     placeReviewController,
+    placeAnswerController,
     backfillReviewedPlacesService: new BackfillReviewedPlacesService(placeReviewRepository, placeDetailsRepository),
     purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
     routeController: new RouteController(routePlanningService, new RouteManeuverBuilder()),

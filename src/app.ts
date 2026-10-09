@@ -50,6 +50,7 @@ export function createApp(
   app.use("/api/place-details", createPlaceRouter(
       dependencies.placeController,
       dependencies.placeReviewController,
+      dependencies.placeAnswerController,
       dependencies.authenticationMiddleware,
     ));
   app.use(

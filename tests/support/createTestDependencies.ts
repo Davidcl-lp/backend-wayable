@@ -42,6 +42,9 @@ import { PlaceDetailsRepository, PlacePhotoProvider } from "../../src/applicatio
 import { PlaceReviewController } from "../../src/presentation/http/controllers/PlaceReviewController.js";
 import { BackfillReviewedPlacesService, DeletePlaceReviewService, ListPlaceReviewsService, ListRatedPlacesService, WritePlaceReviewService } from "../../src/application/services/PlaceReviewServices.js";
 import { PlaceReviewRepository } from "../../src/application/repositories/PlaceReviewRepository.js";
+import { PlaceAnswerController } from "../../src/presentation/http/controllers/PlaceAnswerController.js";
+import { AnswerPlaceQuestionService, GetOwnPlaceAnswersService, GetPlaceAnswersService } from "../../src/application/services/PlaceAnswerServices.js";
+import { PlaceAnswerRepository } from "../../src/application/repositories/PlaceAnswerRepository.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
@@ -95,6 +98,15 @@ export function createTestDependencies(environment: Environment): ApplicationDep
       new ListRatedPlacesService({} as PlaceReviewRepository),
     ),
     backfillReviewedPlacesService: new BackfillReviewedPlacesService({} as PlaceReviewRepository, {} as PlaceDetailsRepository),
+    placeAnswerController: new PlaceAnswerController(
+      new GetPlaceAnswersService({} as PlaceAnswerRepository),
+      new GetOwnPlaceAnswersService({} as PlaceAnswerRepository),
+      new AnswerPlaceQuestionService(
+        {} as PlaceAnswerRepository,
+        {} as PlaceDetailsRepository,
+        new GetPlaceAnswersService({} as PlaceAnswerRepository),
+      ),
+    ),
     passwordResetController: new PasswordResetController(
       new RequestPasswordResetService(
         userAccountRepository,

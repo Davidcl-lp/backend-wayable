@@ -1,12 +1,14 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { PlaceController } from "../controllers/PlaceController.js";
+import { PlaceAnswerController } from "../controllers/PlaceAnswerController.js";
 import { PlaceReviewController } from "../controllers/PlaceReviewController.js";
 import { AuthenticationMiddleware } from "../middleware/AuthenticationMiddleware.js";
 
 export function createPlaceRouter(
   placeController: PlaceController,
   placeReviewController: PlaceReviewController,
+  placeAnswerController: PlaceAnswerController,
   authenticationMiddleware: AuthenticationMiddleware,
 ): Router {
   const placeRouter = Router();
@@ -40,6 +42,23 @@ export function createPlaceRouter(
     authenticationMiddleware.handle,
     reviewWriteRateLimiter,
     placeReviewController.deleteOwn,
+  );
+
+  const answerWriteRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1_000,
+    limit: 200,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many answer changes" },
+  });
+
+  placeRouter.get("/:placeId/answers", placeDetailsRateLimiter, placeAnswerController.summary);
+  placeRouter.get("/:placeId/answers/me", authenticationMiddleware.handle, placeAnswerController.own);
+  placeRouter.put(
+    "/:placeId/answers/me/:questionId",
+    authenticationMiddleware.handle,
+    answerWriteRateLimiter,
+    placeAnswerController.answer,
   );
 
   return placeRouter;
