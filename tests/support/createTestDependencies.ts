@@ -36,6 +36,18 @@ import { PasswordResetEmailComposer } from "../../src/application/email/Password
 import { UnconfiguredEmailSender } from "../../src/infrastructure/email/UnconfiguredEmailSender.js";
 import { SecurePasswordResetTokenProvider } from "../../src/infrastructure/security/SecurePasswordResetTokenProvider.js";
 import { PasswordResetController } from "../../src/presentation/http/controllers/PasswordResetController.js";
+import { PlaceController } from "../../src/presentation/http/controllers/PlaceController.js";
+import { GetPlaceDetailsService } from "../../src/application/services/GetPlaceDetailsService.js";
+import { PlaceDetailsRepository, PlacePhotoProvider } from "../../src/application/repositories/PlaceDetailsRepository.js";
+import { PlaceReviewController } from "../../src/presentation/http/controllers/PlaceReviewController.js";
+import { BackfillReviewedPlacesService, DeletePlaceReviewService, ListPlaceReviewsService, ListRatedPlacesService, WritePlaceReviewService } from "../../src/application/services/PlaceReviewServices.js";
+import { PlaceReviewRepository } from "../../src/application/repositories/PlaceReviewRepository.js";
+import { PlaceAnswerController } from "../../src/presentation/http/controllers/PlaceAnswerController.js";
+import { AnswerPlaceQuestionService, GetOwnPlaceAnswersService, GetPlaceAnswersService } from "../../src/application/services/PlaceAnswerServices.js";
+import { PlaceAnswerRepository } from "../../src/application/repositories/PlaceAnswerRepository.js";
+import { NearbyPlaceController } from "../../src/presentation/http/controllers/NearbyPlaceController.js";
+import { ListNearbyPlacesService } from "../../src/application/services/ListNearbyPlacesService.js";
+import { NearbyPlaceRepository } from "../../src/application/repositories/NearbyPlaceRepository.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
@@ -79,6 +91,28 @@ export function createTestDependencies(environment: Environment): ApplicationDep
   const passwordResetTokenProvider = new SecurePasswordResetTokenProvider();
 
   return {
+    placeController: new PlaceController(
+      new GetPlaceDetailsService({} as PlaceDetailsRepository, {} as PlacePhotoProvider),
+    ),
+    placeReviewController: new PlaceReviewController(
+      new ListPlaceReviewsService({} as PlaceReviewRepository),
+      new WritePlaceReviewService({} as PlaceReviewRepository, {} as PlaceDetailsRepository),
+      new DeletePlaceReviewService({} as PlaceReviewRepository),
+      new ListRatedPlacesService({} as PlaceReviewRepository),
+    ),
+    backfillReviewedPlacesService: new BackfillReviewedPlacesService({} as PlaceReviewRepository, {} as PlaceDetailsRepository),
+    placeAnswerController: new PlaceAnswerController(
+      new GetPlaceAnswersService({} as PlaceAnswerRepository),
+      new GetOwnPlaceAnswersService({} as PlaceAnswerRepository),
+      new AnswerPlaceQuestionService(
+        {} as PlaceAnswerRepository,
+        {} as PlaceDetailsRepository,
+        new GetPlaceAnswersService({} as PlaceAnswerRepository),
+      ),
+    ),
+    nearbyPlaceController: new NearbyPlaceController(
+      new ListNearbyPlacesService({} as NearbyPlaceRepository, {} as PlaceReviewRepository),
+    ),
     passwordResetController: new PasswordResetController(
       new RequestPasswordResetService(
         userAccountRepository,

@@ -11,6 +11,34 @@ import { UnconfiguredEmailSender } from "../infrastructure/email/UnconfiguredEma
 import { PrismaPasswordResetRepository } from "../infrastructure/prisma/PrismaPasswordResetRepository.js";
 import { SecurePasswordResetTokenProvider } from "../infrastructure/security/SecurePasswordResetTokenProvider.js";
 import { PasswordResetController } from "../presentation/http/controllers/PasswordResetController.js";
+import { GetPlaceDetailsService } from "../application/services/GetPlaceDetailsService.js";
+import { CachedPlaceDetailsRepository } from "../infrastructure/cache/CachedPlaceDetailsRepository.js";
+import { CachedPlacePhotoProvider } from "../infrastructure/cache/CachedPlacePhotoProvider.js";
+import { OpeningHoursEvaluator } from "../infrastructure/openinghours/OpeningHoursEvaluator.js";
+import { OpenStreetMapPlaceMapper } from "../infrastructure/overpass/OpenStreetMapPlaceMapper.js";
+import { OverpassPlaceDetailsRepository } from "../infrastructure/overpass/OverpassPlaceDetailsRepository.js";
+import { WikimediaPhotoProvider } from "../infrastructure/wikimedia/WikimediaPhotoProvider.js";
+import { PlaceController } from "../presentation/http/controllers/PlaceController.js";
+import {
+  BackfillReviewedPlacesService,
+  DeletePlaceReviewService,
+  ListPlaceReviewsService,
+  ListRatedPlacesService,
+  WritePlaceReviewService,
+} from "../application/services/PlaceReviewServices.js";
+import { PrismaPlaceReviewRepository } from "../infrastructure/prisma/PrismaPlaceReviewRepository.js";
+import { PlaceReviewController } from "../presentation/http/controllers/PlaceReviewController.js";
+import {
+  AnswerPlaceQuestionService,
+  GetOwnPlaceAnswersService,
+  GetPlaceAnswersService,
+} from "../application/services/PlaceAnswerServices.js";
+import { PrismaPlaceAnswerRepository } from "../infrastructure/prisma/PrismaPlaceAnswerRepository.js";
+import { PlaceAnswerController } from "../presentation/http/controllers/PlaceAnswerController.js";
+import { ListNearbyPlacesService } from "../application/services/ListNearbyPlacesService.js";
+import { CachedNearbyPlaceRepository } from "../infrastructure/cache/CachedNearbyPlaceRepository.js";
+import { OverpassNearbyPlaceRepository } from "../infrastructure/overpass/OverpassNearbyPlaceRepository.js";
+import { NearbyPlaceController } from "../presentation/http/controllers/NearbyPlaceController.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
 import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
@@ -59,6 +87,11 @@ export interface ApplicationDependencies {
   readonly authenticationMiddleware: AuthenticationMiddleware;
   readonly communityController: CommunityController;
   readonly passwordResetController: PasswordResetController;
+  readonly placeController: PlaceController;
+  readonly placeReviewController: PlaceReviewController;
+  readonly placeAnswerController: PlaceAnswerController;
+  readonly nearbyPlaceController: NearbyPlaceController;
+  readonly backfillReviewedPlacesService: BackfillReviewedPlacesService;
   readonly purgeExpiredPasswordResetsService: PurgeExpiredPasswordResetsService;
 }
 
@@ -182,8 +215,58 @@ export function createApplicationDependencies(
     ),
   );
 
+  const placeMapper = new OpenStreetMapPlaceMapper(
+    new OpeningHoursEvaluator({
+      latitude: 28.1,
+      longitude: -15.43,
+      countryCode: "es",
+      state: "Canarias",
+      timeZone: "Atlantic/Canary",
+    }),
+  );
+  const placeDetailsRepository = new CachedPlaceDetailsRepository(
+    new OverpassPlaceDetailsRepository(environment.OVERPASS_API_URL, placeMapper),
+    5 * 60 * 1_000,
+    500,
+  );
+  const placeController = new PlaceController(
+    new GetPlaceDetailsService(
+      placeDetailsRepository,
+      new CachedPlacePhotoProvider(new WikimediaPhotoProvider(), 24 * 60 * 60 * 1_000, 1_000),
+    ),
+  );
+  const placeReviewRepository = new PrismaPlaceReviewRepository(prismaClient);
+  const placeReviewController = new PlaceReviewController(
+    new ListPlaceReviewsService(placeReviewRepository),
+    new WritePlaceReviewService(placeReviewRepository, placeDetailsRepository),
+    new DeletePlaceReviewService(placeReviewRepository),
+    new ListRatedPlacesService(placeReviewRepository),
+  );
+  const nearbyPlaceController = new NearbyPlaceController(
+    new ListNearbyPlacesService(
+      new CachedNearbyPlaceRepository(
+        new OverpassNearbyPlaceRepository(environment.OVERPASS_API_URL, placeMapper),
+        5 * 60 * 1_000,
+        200,
+      ),
+      placeReviewRepository,
+    ),
+  );
+  const placeAnswerRepository = new PrismaPlaceAnswerRepository(prismaClient);
+  const getPlaceAnswersService = new GetPlaceAnswersService(placeAnswerRepository);
+  const placeAnswerController = new PlaceAnswerController(
+    getPlaceAnswersService,
+    new GetOwnPlaceAnswersService(placeAnswerRepository),
+    new AnswerPlaceQuestionService(placeAnswerRepository, placeDetailsRepository, getPlaceAnswersService),
+  );
+
   return {
     passwordResetController,
+    placeController,
+    placeReviewController,
+    placeAnswerController,
+    nearbyPlaceController,
+    backfillReviewedPlacesService: new BackfillReviewedPlacesService(placeReviewRepository, placeDetailsRepository),
     purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
     routeController: new RouteController(routePlanningService, new RouteManeuverBuilder()),
     authController: new AuthController(

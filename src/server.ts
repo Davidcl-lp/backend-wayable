@@ -11,3 +11,12 @@ const app: Express = createApp(environment, dependencies);
 app.listen(environment.PORT, (): void => {
   console.log(`Wayable API listening on port ${environment.PORT}.`);
 });
+
+dependencies.backfillReviewedPlacesService.execute().then(
+  (recorded: number): void => {
+    if (recorded > 0) console.log(`Recorded ${recorded} reviewed places for the map.`);
+  },
+  (error: unknown): void => {
+    console.error("Reviewed place backfill failed", error);
+  },
+);

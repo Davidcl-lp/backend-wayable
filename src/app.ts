@@ -7,6 +7,7 @@ import { Environment } from "./config/Environment.js";
 import { createAuthRouter } from "./presentation/http/routes/createAuthRouter.js";
 import { errorHandler } from "./presentation/http/middleware/errorHandler.js";
 import { createRouteRouter } from "./presentation/http/routes/createRouteRouter.js";
+import { createPlaceRouter } from "./presentation/http/routes/createPlaceRouter.js";
 import { createCommunityRouter } from "./presentation/http/routes/createCommunityRouter.js";
 
 interface HealthResponseBody {
@@ -46,6 +47,13 @@ export function createApp(
     ),
   );
   app.use("/api/routes", createRouteRouter(dependencies.routeController));
+  app.use("/api/place-details", createPlaceRouter(
+      dependencies.placeController,
+      dependencies.placeReviewController,
+      dependencies.placeAnswerController,
+      dependencies.nearbyPlaceController,
+      dependencies.authenticationMiddleware,
+    ));
   app.use(
     "/api/obstacles",
     createCommunityRouter(
