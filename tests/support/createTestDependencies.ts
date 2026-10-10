@@ -45,6 +45,9 @@ import { PlaceReviewRepository } from "../../src/application/repositories/PlaceR
 import { PlaceAnswerController } from "../../src/presentation/http/controllers/PlaceAnswerController.js";
 import { AnswerPlaceQuestionService, GetOwnPlaceAnswersService, GetPlaceAnswersService } from "../../src/application/services/PlaceAnswerServices.js";
 import { PlaceAnswerRepository } from "../../src/application/repositories/PlaceAnswerRepository.js";
+import { NearbyPlaceController } from "../../src/presentation/http/controllers/NearbyPlaceController.js";
+import { ListNearbyPlacesService } from "../../src/application/services/ListNearbyPlacesService.js";
+import { NearbyPlaceRepository } from "../../src/application/repositories/NearbyPlaceRepository.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
@@ -106,6 +109,9 @@ export function createTestDependencies(environment: Environment): ApplicationDep
         {} as PlaceDetailsRepository,
         new GetPlaceAnswersService({} as PlaceAnswerRepository),
       ),
+    ),
+    nearbyPlaceController: new NearbyPlaceController(
+      new ListNearbyPlacesService({} as NearbyPlaceRepository, {} as PlaceReviewRepository),
     ),
     passwordResetController: new PasswordResetController(
       new RequestPasswordResetService(

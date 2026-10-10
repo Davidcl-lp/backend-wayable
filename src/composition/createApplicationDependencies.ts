@@ -35,6 +35,10 @@ import {
 } from "../application/services/PlaceAnswerServices.js";
 import { PrismaPlaceAnswerRepository } from "../infrastructure/prisma/PrismaPlaceAnswerRepository.js";
 import { PlaceAnswerController } from "../presentation/http/controllers/PlaceAnswerController.js";
+import { ListNearbyPlacesService } from "../application/services/ListNearbyPlacesService.js";
+import { CachedNearbyPlaceRepository } from "../infrastructure/cache/CachedNearbyPlaceRepository.js";
+import { OverpassNearbyPlaceRepository } from "../infrastructure/overpass/OverpassNearbyPlaceRepository.js";
+import { NearbyPlaceController } from "../presentation/http/controllers/NearbyPlaceController.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
 import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
@@ -86,6 +90,7 @@ export interface ApplicationDependencies {
   readonly placeController: PlaceController;
   readonly placeReviewController: PlaceReviewController;
   readonly placeAnswerController: PlaceAnswerController;
+  readonly nearbyPlaceController: NearbyPlaceController;
   readonly backfillReviewedPlacesService: BackfillReviewedPlacesService;
   readonly purgeExpiredPasswordResetsService: PurgeExpiredPasswordResetsService;
 }
@@ -237,6 +242,16 @@ export function createApplicationDependencies(
     new DeletePlaceReviewService(placeReviewRepository),
     new ListRatedPlacesService(placeReviewRepository),
   );
+  const nearbyPlaceController = new NearbyPlaceController(
+    new ListNearbyPlacesService(
+      new CachedNearbyPlaceRepository(
+        new OverpassNearbyPlaceRepository(environment.OVERPASS_API_URL, placeMapper),
+        5 * 60 * 1_000,
+        200,
+      ),
+      placeReviewRepository,
+    ),
+  );
   const placeAnswerRepository = new PrismaPlaceAnswerRepository(prismaClient);
   const getPlaceAnswersService = new GetPlaceAnswersService(placeAnswerRepository);
   const placeAnswerController = new PlaceAnswerController(
@@ -250,6 +265,7 @@ export function createApplicationDependencies(
     placeController,
     placeReviewController,
     placeAnswerController,
+    nearbyPlaceController,
     backfillReviewedPlacesService: new BackfillReviewedPlacesService(placeReviewRepository, placeDetailsRepository),
     purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
     routeController: new RouteController(routePlanningService, new RouteManeuverBuilder()),

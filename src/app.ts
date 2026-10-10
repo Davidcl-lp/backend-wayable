@@ -51,6 +51,7 @@ export function createApp(
       dependencies.placeController,
       dependencies.placeReviewController,
       dependencies.placeAnswerController,
+      dependencies.nearbyPlaceController,
       dependencies.authenticationMiddleware,
     ));
   app.use(

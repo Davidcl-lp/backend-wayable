@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { PlaceController } from "../controllers/PlaceController.js";
+import { NearbyPlaceController } from "../controllers/NearbyPlaceController.js";
 import { PlaceAnswerController } from "../controllers/PlaceAnswerController.js";
 import { PlaceReviewController } from "../controllers/PlaceReviewController.js";
 import { AuthenticationMiddleware } from "../middleware/AuthenticationMiddleware.js";
@@ -9,6 +10,7 @@ export function createPlaceRouter(
   placeController: PlaceController,
   placeReviewController: PlaceReviewController,
   placeAnswerController: PlaceAnswerController,
+  nearbyPlaceController: NearbyPlaceController,
   authenticationMiddleware: AuthenticationMiddleware,
 ): Router {
   const placeRouter = Router();
@@ -29,6 +31,7 @@ export function createPlaceRouter(
   });
 
   placeRouter.get("/rated", placeDetailsRateLimiter, placeReviewController.listRated);
+  placeRouter.get("/nearby", placeDetailsRateLimiter, nearbyPlaceController.list);
   placeRouter.get("/:placeId", placeDetailsRateLimiter, placeController.getPlaceDetails);
   placeRouter.get("/:placeId/reviews", placeDetailsRateLimiter, placeReviewController.list);
   placeRouter.put(
