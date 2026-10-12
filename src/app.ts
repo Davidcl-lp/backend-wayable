@@ -6,6 +6,7 @@ import { ApplicationDependencies } from "./composition/createApplicationDependen
 import { Environment } from "./config/Environment.js";
 import { createAuthRouter } from "./presentation/http/routes/createAuthRouter.js";
 import { errorHandler } from "./presentation/http/middleware/errorHandler.js";
+import { createAssistantRouter } from "./presentation/http/routes/createAssistantRouter.js";
 import { createRouteRouter } from "./presentation/http/routes/createRouteRouter.js";
 import { createPlaceRouter } from "./presentation/http/routes/createPlaceRouter.js";
 import { createCommunityRouter } from "./presentation/http/routes/createCommunityRouter.js";
@@ -47,6 +48,7 @@ export function createApp(
     ),
   );
   app.use("/api/routes", createRouteRouter(dependencies.routeController));
+  app.use("/api/assistant", createAssistantRouter(dependencies.assistantController));
   app.use("/api/place-details", createPlaceRouter(
       dependencies.placeController,
       dependencies.placeReviewController,

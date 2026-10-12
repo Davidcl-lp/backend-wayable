@@ -39,6 +39,16 @@ import { ListNearbyPlacesService } from "../application/services/ListNearbyPlace
 import { CachedNearbyPlaceRepository } from "../infrastructure/cache/CachedNearbyPlaceRepository.js";
 import { OverpassNearbyPlaceRepository } from "../infrastructure/overpass/OverpassNearbyPlaceRepository.js";
 import { NearbyPlaceController } from "../presentation/http/controllers/NearbyPlaceController.js";
+import {
+  ContinueAssistantConversationService,
+  DailyAssistantBudget,
+  TranscribeSpeechService,
+} from "../application/services/AssistantServices.js";
+import {
+  OpenAiChatLanguageModel,
+  OpenAiSpeechTranscriber,
+} from "../infrastructure/openai/OpenAiAssistantClients.js";
+import { AssistantController } from "../presentation/http/controllers/AssistantController.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
 import { SupabaseEvidenceStorage } from "../infrastructure/storage/SupabaseEvidenceStorage.js";
 import { LocalEvidenceStorage } from "../infrastructure/storage/LocalEvidenceStorage.js";
@@ -87,6 +97,7 @@ export interface ApplicationDependencies {
   readonly authenticationMiddleware: AuthenticationMiddleware;
   readonly communityController: CommunityController;
   readonly passwordResetController: PasswordResetController;
+  readonly assistantController: AssistantController;
   readonly placeController: PlaceController;
   readonly placeReviewController: PlaceReviewController;
   readonly placeAnswerController: PlaceAnswerController;
@@ -260,7 +271,28 @@ export function createApplicationDependencies(
     new AnswerPlaceQuestionService(placeAnswerRepository, placeDetailsRepository, getPlaceAnswersService),
   );
 
+  const openAiSettings =
+    environment.OPENAI_API_KEY === undefined
+      ? null
+      : { apiKey: environment.OPENAI_API_KEY, baseUrl: environment.OPENAI_BASE_URL };
+  const assistantBudget = new DailyAssistantBudget(environment.ASSISTANT_DAILY_REQUEST_LIMIT);
+  const assistantController = new AssistantController(
+    new ContinueAssistantConversationService(
+      openAiSettings === null
+        ? null
+        : new OpenAiChatLanguageModel(openAiSettings, environment.OPENAI_ASSISTANT_MODEL),
+      assistantBudget,
+    ),
+    new TranscribeSpeechService(
+      openAiSettings === null
+        ? null
+        : new OpenAiSpeechTranscriber(openAiSettings, environment.OPENAI_TRANSCRIPTION_MODEL),
+      assistantBudget,
+    ),
+  );
+
   return {
+    assistantController,
     passwordResetController,
     placeController,
     placeReviewController,

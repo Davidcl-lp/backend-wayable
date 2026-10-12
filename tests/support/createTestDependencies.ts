@@ -48,6 +48,8 @@ import { PlaceAnswerRepository } from "../../src/application/repositories/PlaceA
 import { NearbyPlaceController } from "../../src/presentation/http/controllers/NearbyPlaceController.js";
 import { ListNearbyPlacesService } from "../../src/application/services/ListNearbyPlacesService.js";
 import { NearbyPlaceRepository } from "../../src/application/repositories/NearbyPlaceRepository.js";
+import { AssistantController } from "../../src/presentation/http/controllers/AssistantController.js";
+import { ContinueAssistantConversationService, DailyAssistantBudget, TranscribeSpeechService } from "../../src/application/services/AssistantServices.js";
 import { CommunityController } from "../../src/presentation/http/controllers/CommunityController.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import { ApplicationDependencies } from "../../src/composition/createApplicationDependencies.js";
@@ -112,6 +114,10 @@ export function createTestDependencies(environment: Environment): ApplicationDep
     ),
     nearbyPlaceController: new NearbyPlaceController(
       new ListNearbyPlacesService({} as NearbyPlaceRepository, {} as PlaceReviewRepository),
+    ),
+    assistantController: new AssistantController(
+      new ContinueAssistantConversationService(null, new DailyAssistantBudget(10)),
+      new TranscribeSpeechService(null, new DailyAssistantBudget(10)),
     ),
     passwordResetController: new PasswordResetController(
       new RequestPasswordResetService(
