@@ -29,6 +29,7 @@ export function createApp(
       credentials: true,
     }),
   );
+  app.use("/api/assistant", createAssistantRouter(dependencies.assistantController));
   app.use(express.json({ limit: "32kb" }));
   app.use(cookieParser());
   app.use("/uploads", express.static(join(process.cwd(), "uploads")));
@@ -48,7 +49,6 @@ export function createApp(
     ),
   );
   app.use("/api/routes", createRouteRouter(dependencies.routeController));
-  app.use("/api/assistant", createAssistantRouter(dependencies.assistantController));
   app.use("/api/place-details", createPlaceRouter(
       dependencies.placeController,
       dependencies.placeReviewController,
