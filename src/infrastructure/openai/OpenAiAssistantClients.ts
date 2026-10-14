@@ -125,6 +125,27 @@ const speechInstructions =
   "Habla en español de España, con acento castellano neutro. Voz cálida, cercana, clara y tranquila, " +
   "a un ritmo pausado, como una persona que acompaña a otra por la calle. Pronuncia bien los nombres de calles.";
 
+export class OpenAiTextToSpeech implements TextToSpeech {
+  public constructor(
+    private readonly settings: OpenAiSettings,
+    private readonly model: string,
+  ) {}
+
+  public async synthesize(request: SpeechSynthesisRequest): Promise<SynthesizedSpeech> {
+    const response = await callOpenAi(this.settings, "/audio/speech", {
+      body: JSON.stringify({
+        model: this.model,
+        voice: request.voice,
+        input: request.text,
+        instructions: speechInstructions,
+        response_format: "mp3",
+      }),
+      headers: { "Content-Type": "application/json" },
+    });
+    return { audio: Buffer.from(await response.arrayBuffer()), mimeType: "audio/mpeg" };
+  }
+}
+
 const transcriptionVocabulary =
   "Wayable, Pío. Spar, HiperDino, Mercadona, Lidl, guagua, farmacia, aseo adaptado, silla de ruedas, bastón. " +
   "Las Palmas de Gran Canaria, Las Canteras, Mesa y López, Triana, Vegueta, Guanarteme, Alcaravaneras, Santa Catalina, " +
@@ -138,6 +159,47 @@ const responsesSchema = z.object({
     }),
   ),
 });
+
+export class OpenAiWebSearcher implements WebSearcher {
+  public constructor(
+    private readonly settings: OpenAiSettings,
+    private readonly model: string,
+  ) {}
+
+  public async search(query: string): Promise<string> {
+    const json = await postJson(this.settings, "/responses", {
+      model: this.model,
+      reasoning: { effort: "low" },
+      max_output_tokens: 900,
+      instructions:
+        "Responde en español de España en dos o tres frases cortas que se van a leer en voz alta: " +
+        "sin enlaces, sin markdown, sin listas y sin citar fuentes. Da primero el dato que se pide. " +
+        "Si no encuentras el dato, dilo en una frase.",
+      tools: [
+        {
+          type: "web_search",
+          user_location: { type: "approximate", country: "ES", region: "Canarias", city: "Las Palmas de Gran Canaria" },
+        },
+      ],
+      input: query,
+    });
+    const answer = responsesSchema
+      .parse(json)
+      .output.filter((item) => item.type === "message")
+      .flatMap((item) => item.content ?? [])
+      .filter((part) => part.type === "output_text")
+      .map((part) => part.text ?? "")
+      .join(" ")
+      .replace(/\s*\(\[[^\]]*\]\([^)]*\)\)/g, "")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/【[^】]*】|\[\d+\]/g, "")
+      .replace(/https?:\/\/\S+/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    if (answer === "") throw new AssistantUnavailableError();
+    return answer;
+  }
+}
 
 const clientSecretSchema = z.object({
   value: z.string().min(1),

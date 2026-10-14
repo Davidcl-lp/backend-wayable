@@ -76,3 +76,35 @@ export class TranscribeSpeechService {
     return text.trim();
   }
 }
+
+export interface SynthesizeSpeechRequest {
+  readonly text: string;
+  readonly voice: AssistantVoice;
+}
+
+export class SynthesizeSpeechService {
+  public constructor(
+    private readonly textToSpeech: TextToSpeech | null,
+    private readonly budget: DailyAssistantBudget,
+  ) {}
+
+  public async execute(request: SynthesizeSpeechRequest): Promise<SynthesizedSpeech> {
+    if (this.textToSpeech === null) throw new AssistantUnavailableError();
+    this.budget.consume();
+    return this.textToSpeech.synthesize({ text: request.text.trim(), voice: request.voice });
+  }
+}
+
+export class SearchWebService {
+  public constructor(
+    private readonly searcher: WebSearcher | null,
+    private readonly budget: DailyAssistantBudget,
+  ) {}
+
+  public async execute(request: { readonly query: string }): Promise<string> {
+    if (this.searcher === null) throw new AssistantUnavailableError();
+    this.budget.consume();
+    this.budget.consume();
+    return (await this.searcher.search(request.query.trim())).trim();
+  }
+}

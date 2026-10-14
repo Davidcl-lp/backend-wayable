@@ -17,13 +17,17 @@ import {
 import {
   ContinueAssistantConversationService,
   DailyAssistantBudget,
+  SearchWebService,
+  SynthesizeSpeechService,
   TranscribeSpeechService,
 } from "../../src/application/services/AssistantServices.js";
 import {
   OpenAiChatLanguageModel,
   OpenAiSpeechTranscriber,
+  OpenAiTextToSpeech,
+  OpenAiWebSearcher,
 } from "../../src/infrastructure/openai/OpenAiAssistantClients.js";
-import { assistantTurnRequestSchema, } from "../../src/presentation/http/schemas/assistantSchemas.js";
+import { assistantTurnRequestSchema, speechRequestSchema } from "../../src/presentation/http/schemas/assistantSchemas.js";
 
 const context: AssistantAppContext = {
   screen: "explore",
@@ -198,3 +202,77 @@ describe("assistant request validation", (): void => {
   });
 });
 
+describe("assistant speech", (): void => {
+  it("is unavailable without a configured voice", async (): Promise<void> => {
+    const service = new SynthesizeSpeechService(null, new DailyAssistantBudget(10));
+    await expect(service.execute({ text: "Hola", voice: "marin" })).rejects.toBeInstanceOf(AssistantUnavailableError);
+  });
+
+  it("asks OpenAI for MP3 speech with the chosen voice and a Spanish accent", async (): Promise<void> => {
+    const fetchMock = vi.fn(
+      (_url: string, _init: RequestInit): Promise<Response> =>
+        Promise.resolve(new Response(new Uint8Array([1, 2, 3]), { status: 200 })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const service = new SynthesizeSpeechService(
+      new OpenAiTextToSpeech({ apiKey: "k", baseUrl: "https://example.test/v1" }, "tts-test"),
+      new DailyAssistantBudget(10),
+    );
+
+    const speech = await service.execute({ text: "  Gira a la derecha.  ", voice: "coral" });
+
+    expect(speech.mimeType).toBe("audio/mpeg");
+    expect([...speech.audio]).toEqual([1, 2, 3]);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("https://example.test/v1/audio/speech");
+    const body = JSON.parse(String(init?.body)) as Record<string, string>;
+    expect(body).toMatchObject({ model: "tts-test", voice: "coral", input: "Gira a la derecha.", response_format: "mp3" });
+    expect(body.instructions).toContain("español de España");
+  });
+
+  it("only accepts the offered voices and short texts", (): void => {
+    expect(speechRequestSchema.safeParse({ text: "Hola", voice: "marin" }).success).toBe(true);
+    expect(speechRequestSchema.safeParse({ text: "Hola", voice: "robot" }).success).toBe(false);
+    expect(speechRequestSchema.safeParse({ text: "a".repeat(601), voice: "marin" }).success).toBe(false);
+  });
+});
+
+describe("web search", (): void => {
+  it("is unavailable without a configured model", async (): Promise<void> => {
+    const service = new SearchWebService(null, new DailyAssistantBudget(10));
+    await expect(service.execute({ query: "tiempo mañana" })).rejects.toBeInstanceOf(AssistantUnavailableError);
+  });
+
+  it("asks the Responses API with web search near the Canary Islands and returns speakable text", async (): Promise<void> => {
+    const fetchMock = vi.fn(
+      (_url: string, _init: RequestInit): Promise<Response> =>
+        Promise.resolve(
+          Response.json({
+            output: [
+              { type: "web_search_call" },
+              { type: "message", content: [{ type: "output_text", text: "Cierra a las diez de la noche【1】. ([spar.es](https://spar.es/?utm_source=openai))" }] },
+            ],
+          }),
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const service = new SearchWebService(
+      new OpenAiWebSearcher({ apiKey: "k", baseUrl: "https://example.test/v1" }, "search-test"),
+      new DailyAssistantBudget(10),
+    );
+
+    const answer = await service.execute({ query: "  ¿A qué hora cierra el Spar?  " });
+
+    expect(answer).toBe("Cierra a las diez de la noche.");
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("https://example.test/v1/responses");
+    const body = JSON.parse(String(init?.body)) as {
+      model: string;
+      input: string;
+      tools: { type: string; user_location: { region: string } }[];
+    };
+    expect(body.model).toBe("search-test");
+    expect(body.input).toBe("¿A qué hora cierra el Spar?");
+    expect(body.tools[0]).toMatchObject({ type: "web_search", user_location: { region: "Canarias" } });
+  });
+});

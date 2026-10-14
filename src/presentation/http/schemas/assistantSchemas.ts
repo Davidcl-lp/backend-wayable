@@ -45,6 +45,10 @@ export const webSearchRequestSchema = z.object({
   query: z.string().trim().min(3).max(300),
 });
 
+export interface WebSearchResponseBody {
+  readonly answer: string;
+}
+
 export const realtimeSessionRequestSchema = z.object({
   voice: z.enum(assistantVoices),
   context: appContextSchema,

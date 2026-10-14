@@ -42,11 +42,15 @@ import { NearbyPlaceController } from "../presentation/http/controllers/NearbyPl
 import {
   ContinueAssistantConversationService,
   DailyAssistantBudget,
+  SearchWebService,
+  SynthesizeSpeechService,
   TranscribeSpeechService,
 } from "../application/services/AssistantServices.js";
 import {
   OpenAiChatLanguageModel,
   OpenAiSpeechTranscriber,
+  OpenAiTextToSpeech,
+  OpenAiWebSearcher,
 } from "../infrastructure/openai/OpenAiAssistantClients.js";
 import { AssistantController } from "../presentation/http/controllers/AssistantController.js";
 import { SharpImageMetadataRemover } from "../infrastructure/storage/SharpImageMetadataRemover.js";
@@ -287,6 +291,14 @@ export function createApplicationDependencies(
       openAiSettings === null
         ? null
         : new OpenAiSpeechTranscriber(openAiSettings, environment.OPENAI_TRANSCRIPTION_MODEL),
+      assistantBudget,
+    ),
+    new SynthesizeSpeechService(
+      openAiSettings === null ? null : new OpenAiTextToSpeech(openAiSettings, environment.OPENAI_SPEECH_MODEL),
+      assistantBudget,
+    ),
+    new SearchWebService(
+      openAiSettings === null ? null : new OpenAiWebSearcher(openAiSettings, environment.OPENAI_WEB_SEARCH_MODEL),
       assistantBudget,
     ),
   );

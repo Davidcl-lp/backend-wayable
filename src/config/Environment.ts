@@ -54,6 +54,8 @@ const environmentSchema = z
   OPENAI_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
   OPENAI_ASSISTANT_MODEL: z.string().min(1).default("gpt-5.4-mini"),
   OPENAI_TRANSCRIPTION_MODEL: z.string().min(1).default("gpt-4o-transcribe"),
+  OPENAI_SPEECH_MODEL: z.string().min(1).default("gpt-4o-mini-tts"),
+  OPENAI_WEB_SEARCH_MODEL: z.string().min(1).default("gpt-5.4-mini"),
   ASSISTANT_DAILY_REQUEST_LIMIT: z.coerce.number().int().positive().default(3000),
   })
   .superRefine((environment, context): void => {

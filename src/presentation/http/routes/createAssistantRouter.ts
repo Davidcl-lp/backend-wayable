@@ -30,7 +30,25 @@ export function createAssistantRouter(controller: AssistantController): Router {
     message: { error: "Too many voice recordings. Please wait a moment." },
   });
 
+  const speechRateLimiter = rateLimit({
+    windowMs: 60 * 1_000,
+    limit: 90,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many speech requests. Please wait a moment." },
+  });
+
+  const webSearchRateLimiter = rateLimit({
+    windowMs: 60 * 1_000,
+    limit: 15,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many searches. Please wait a moment." },
+  });
+
   router.get("/status", controller.getStatus);
+  router.post("/web-search", webSearchRateLimiter, express.json({ limit: "4kb" }), controller.searchWeb);
+  router.post("/speech", speechRateLimiter, express.json({ limit: "8kb" }), controller.speak);
   router.post(
     "/conversation",
     conversationRateLimiter,
