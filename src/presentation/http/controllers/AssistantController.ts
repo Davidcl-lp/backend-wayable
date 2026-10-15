@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import {
   ContinueAssistantConversationService,
+  CreateRealtimeSessionService,
   SearchWebService,
   SynthesizeSpeechService,
   TranscribeSpeechService,
@@ -10,6 +11,8 @@ import {
   AssistantStatusResponseBody,
   AssistantTurnResponseBody,
   assistantTurnRequestSchema,
+  RealtimeSessionResponseBody,
+  realtimeSessionRequestSchema,
   WebSearchResponseBody,
   webSearchRequestSchema,
   speechRequestSchema,
@@ -21,6 +24,7 @@ export class AssistantController {
     private readonly continueConversationService: ContinueAssistantConversationService,
     private readonly transcribeSpeechService: TranscribeSpeechService,
     private readonly synthesizeSpeechService: SynthesizeSpeechService,
+    private readonly createRealtimeSessionService: CreateRealtimeSessionService,
     private readonly searchWebService: SearchWebService,
   ) {}
 
@@ -32,6 +36,21 @@ export class AssistantController {
     try {
       const body = webSearchRequestSchema.parse(request.body);
       response.status(200).json({ answer: await this.searchWebService.execute(body) });
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public createRealtimeSession = async (
+    request: Request,
+    response: Response<RealtimeSessionResponseBody>,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const body = realtimeSessionRequestSchema.parse(request.body);
+      const session = await this.createRealtimeSessionService.execute(body);
+      response.setHeader("Cache-Control", "no-store");
+      response.status(201).json(session);
     } catch (error: unknown) {
       next(error);
     }
@@ -51,7 +70,7 @@ export class AssistantController {
   public getStatus = (_request: Request, response: Response<AssistantStatusResponseBody>): void => {
     response.status(200).json({
       available: this.continueConversationService.isAvailable,
-      realtime: false,
+      realtime: this.createRealtimeSessionService.isAvailable,
     });
   };
 

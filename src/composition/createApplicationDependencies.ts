@@ -41,6 +41,7 @@ import { OverpassNearbyPlaceRepository } from "../infrastructure/overpass/Overpa
 import { NearbyPlaceController } from "../presentation/http/controllers/NearbyPlaceController.js";
 import {
   ContinueAssistantConversationService,
+  CreateRealtimeSessionService,
   DailyAssistantBudget,
   SearchWebService,
   SynthesizeSpeechService,
@@ -48,6 +49,7 @@ import {
 } from "../application/services/AssistantServices.js";
 import {
   OpenAiChatLanguageModel,
+  OpenAiRealtimeSessionProvider,
   OpenAiSpeechTranscriber,
   OpenAiTextToSpeech,
   OpenAiWebSearcher,
@@ -295,6 +297,16 @@ export function createApplicationDependencies(
     ),
     new SynthesizeSpeechService(
       openAiSettings === null ? null : new OpenAiTextToSpeech(openAiSettings, environment.OPENAI_SPEECH_MODEL),
+      assistantBudget,
+    ),
+    new CreateRealtimeSessionService(
+      openAiSettings === null || environment.OPENAI_REALTIME_MODEL === "off"
+        ? null
+        : new OpenAiRealtimeSessionProvider(
+            openAiSettings,
+            environment.OPENAI_REALTIME_MODEL,
+            environment.OPENAI_TRANSCRIPTION_MODEL,
+          ),
       assistantBudget,
     ),
     new SearchWebService(

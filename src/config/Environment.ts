@@ -2,7 +2,6 @@ import { z } from "zod";
 
 const developmentAccessTokenSecret =
   "development-only-access-token-secret-change-me";
-
 const optionalNonEmptyString = z.preprocess(
   (value: unknown): unknown => value === "" ? undefined : value,
   z.string().min(1).optional(),
@@ -55,6 +54,7 @@ const environmentSchema = z
   OPENAI_ASSISTANT_MODEL: z.string().min(1).default("gpt-5.4-mini"),
   OPENAI_TRANSCRIPTION_MODEL: z.string().min(1).default("gpt-4o-transcribe"),
   OPENAI_SPEECH_MODEL: z.string().min(1).default("gpt-4o-mini-tts"),
+  OPENAI_REALTIME_MODEL: z.string().min(1).default("gpt-realtime-2.1"),
   OPENAI_WEB_SEARCH_MODEL: z.string().min(1).default("gpt-5.4-mini"),
   ASSISTANT_DAILY_REQUEST_LIMIT: z.coerce.number().int().positive().default(3000),
   })

@@ -54,6 +54,12 @@ export const realtimeSessionRequestSchema = z.object({
   context: appContextSchema,
 });
 
+export interface RealtimeSessionResponseBody {
+  readonly clientSecret: string;
+  readonly expiresAt: number;
+  readonly model: string;
+}
+
 export const speechRequestSchema = z.object({
   text: z.string().trim().min(1).max(600),
   voice: z.enum(assistantVoices),

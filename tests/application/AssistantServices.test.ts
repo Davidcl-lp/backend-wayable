@@ -16,6 +16,7 @@ import {
 } from "../../src/application/errors/AssistantErrors.js";
 import {
   ContinueAssistantConversationService,
+  CreateRealtimeSessionService,
   DailyAssistantBudget,
   SearchWebService,
   SynthesizeSpeechService,
@@ -23,6 +24,7 @@ import {
 } from "../../src/application/services/AssistantServices.js";
 import {
   OpenAiChatLanguageModel,
+  OpenAiRealtimeSessionProvider,
   OpenAiSpeechTranscriber,
   OpenAiTextToSpeech,
   OpenAiWebSearcher,
@@ -234,6 +236,56 @@ describe("assistant speech", (): void => {
     expect(speechRequestSchema.safeParse({ text: "Hola", voice: "marin" }).success).toBe(true);
     expect(speechRequestSchema.safeParse({ text: "Hola", voice: "robot" }).success).toBe(false);
     expect(speechRequestSchema.safeParse({ text: "a".repeat(601), voice: "marin" }).success).toBe(false);
+  });
+});
+
+describe("live voice sessions", (): void => {
+  it("is unavailable without a configured realtime model", async (): Promise<void> => {
+    const service = new CreateRealtimeSessionService(null, new DailyAssistantBudget(10));
+    expect(service.isAvailable).toBe(false);
+    await expect(service.execute({ voice: "marin", context })).rejects.toBeInstanceOf(AssistantUnavailableError);
+  });
+
+  it("creates a short-lived secret with the tools, live instructions and an interruptible turn detection", async (): Promise<void> => {
+    const fetchMock = vi.fn(
+      (_url: string, _init: RequestInit): Promise<Response> =>
+        Promise.resolve(Response.json({ value: "ek_test", expires_at: 1_900_000_000 })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const service = new CreateRealtimeSessionService(
+      new OpenAiRealtimeSessionProvider({ apiKey: "k", baseUrl: "https://example.test/v1" }, "realtime-test", "stt-test"),
+      new DailyAssistantBudget(10),
+    );
+
+    const session = await service.execute({ voice: "nova", context });
+
+    expect(session).toEqual({ clientSecret: "ek_test", expiresAt: 1_900_000_000, model: "realtime-test" });
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("https://example.test/v1/realtime/client_secrets");
+    const body = JSON.parse(String(init?.body)) as {
+      session: {
+        model: string;
+        instructions: string;
+        tools: { name: string }[];
+        audio: { output: { voice: string }; input: { turn_detection: { interrupt_response: boolean } } };
+      };
+    };
+    expect(body.session.model).toBe("realtime-test");
+    expect(body.session.audio.output.voice).toBe("marin");
+    expect(body.session.audio.input.turn_detection.interrupt_response).toBe(true);
+    expect(body.session.instructions).toContain("Conversación en directo");
+    expect(body.session.instructions).toContain("Playa de Las Canteras");
+    expect(body.session.tools.map((tool) => tool.name)).toEqual(assistantTools.map((tool) => tool.name));
+  });
+
+  it("counts a live session as several requests of the daily budget", async (): Promise<void> => {
+    vi.stubGlobal("fetch", (): Promise<Response> => Promise.resolve(Response.json({ value: "ek", expires_at: 1 })));
+    const service = new CreateRealtimeSessionService(
+      new OpenAiRealtimeSessionProvider({ apiKey: "k", baseUrl: "https://example.test/v1" }, "m", "t"),
+      new DailyAssistantBudget(7),
+    );
+    await service.execute({ voice: "marin", context });
+    await expect(service.execute({ voice: "marin", context })).rejects.toBeInstanceOf(AssistantQuotaExceededError);
   });
 });
 

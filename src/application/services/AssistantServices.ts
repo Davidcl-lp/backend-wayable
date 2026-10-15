@@ -95,6 +95,33 @@ export class SynthesizeSpeechService {
   }
 }
 
+export interface CreateRealtimeSessionRequest {
+  readonly voice: AssistantVoice;
+  readonly context: AssistantAppContext;
+}
+
+export class CreateRealtimeSessionService {
+  public constructor(
+    private readonly provider: RealtimeSessionProvider | null,
+    private readonly budget: DailyAssistantBudget,
+  ) {}
+
+  public get isAvailable(): boolean {
+    return this.provider !== null;
+  }
+
+  public async execute(request: CreateRealtimeSessionRequest): Promise<RealtimeSession> {
+    if (this.provider === null) throw new AssistantUnavailableError();
+    for (let unit = 0; unit < 5; unit += 1) this.budget.consume();
+    const voice = realtimeVoices.find((candidate) => candidate === request.voice) ?? "marin";
+    return this.provider.createSession({
+      instructions: buildRealtimeAssistantInstructions(request.context),
+      tools: assistantTools,
+      voice,
+    });
+  }
+}
+
 export class SearchWebService {
   public constructor(
     private readonly searcher: WebSearcher | null,

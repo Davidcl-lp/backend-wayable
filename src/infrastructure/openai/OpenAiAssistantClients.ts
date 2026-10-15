@@ -208,6 +208,49 @@ const clientSecretSchema = z.object({
 
 const realtimeSecretSeconds = 600;
 
+export class OpenAiRealtimeSessionProvider implements RealtimeSessionProvider {
+  public constructor(
+    private readonly settings: OpenAiSettings,
+    private readonly model: string,
+    private readonly transcriptionModel: string,
+  ) {}
+
+  public async createSession(request: RealtimeSessionRequest): Promise<RealtimeSession> {
+    const json = await postJson(this.settings, "/realtime/client_secrets", {
+      expires_after: { anchor: "created_at", seconds: realtimeSecretSeconds },
+      session: {
+        type: "realtime",
+        model: this.model,
+        instructions: request.instructions,
+        output_modalities: ["audio"],
+        max_output_tokens: 700,
+        audio: {
+          input: {
+            noise_reduction: { type: "near_field" },
+            transcription: { model: this.transcriptionModel, language: "es", prompt: transcriptionVocabulary },
+            turn_detection: {
+              type: "semantic_vad",
+              eagerness: "high",
+              create_response: true,
+              interrupt_response: true,
+            },
+          },
+          output: { voice: request.voice },
+        },
+        tool_choice: "auto",
+        tools: request.tools.map((tool) => ({
+          type: "function",
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters,
+        })),
+      },
+    });
+    const secret = clientSecretSchema.parse(json);
+    return { clientSecret: secret.value, expiresAt: secret.expires_at, model: this.model };
+  }
+}
+
 function toOpenAiMessage(message: ConversationMessage): OpenAiChatMessage {
   if (message.role === "user") return { role: "user", content: message.content };
   if (message.role === "tool") {
