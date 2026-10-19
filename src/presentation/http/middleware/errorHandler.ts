@@ -3,10 +3,16 @@ import { ZodError } from "zod";
 import { StreetNetworkUnavailableError } from "../../../application/errors/StreetNetworkUnavailableError.js";
 import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
 import { EmailAlreadyRegisteredError } from "../../../application/errors/EmailAlreadyRegisteredError.js";
+import { InvalidPlaceAnswerError, InvalidPlaceReviewError, PlaceDetailsUnavailableError, PlaceNotFoundError } from "../../../application/errors/PlaceErrors.js";
 import { InvalidPasswordResetTokenError } from "../../../application/errors/InvalidPasswordResetTokenError.js";
 import { HealthDataConsentRequiredError } from "../../../application/errors/HealthDataConsentRequiredError.js";
 import { CommunityActionForbiddenError, CommunityResourceNotFoundError, InvalidCommunityRequestError } from "../../../application/errors/CommunityErrors.js";
 import multer from "multer";
+import {
+  AssistantQuotaExceededError,
+  AssistantUnavailableError,
+  InvalidAssistantRequestError,
+} from "../../../application/errors/AssistantErrors.js";
 
 export interface ErrorResponseBody {
   readonly error: string;
@@ -30,6 +36,37 @@ export const errorHandler: ErrorRequestHandler<
       }),
     );
     response.status(400).json({ error: "Invalid request", details });
+    return;
+  }
+
+  if (error instanceof InvalidPlaceReviewError || error instanceof InvalidPlaceAnswerError) {
+    response.status(400).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof InvalidAssistantRequestError) {
+    response.status(400).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof AssistantQuotaExceededError) {
+    response.status(429).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof AssistantUnavailableError) {
+    console.error(error.cause ?? error);
+    response.status(503).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof PlaceNotFoundError) {
+    response.status(404).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof PlaceDetailsUnavailableError) {
+    response.status(503).json({ error: error.message });
     return;
   }
 
