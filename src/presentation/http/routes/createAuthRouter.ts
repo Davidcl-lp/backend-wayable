@@ -51,6 +51,7 @@ export function createAuthRouter(
     "/me",
     authenticationRateLimiter,
     authenticationMiddleware.handle,
+    authController.deleteAccount,
   );
 
   return router;

@@ -64,6 +64,7 @@ import { ArgonPasswordHasher } from "../../src/infrastructure/security/ArgonPass
 import { JoseAccessTokenProvider } from "../../src/infrastructure/security/JoseAccessTokenProvider.js";
 import { SecureRefreshTokenProvider } from "../../src/infrastructure/security/SecureRefreshTokenProvider.js";
 import { UuidIdentifierGenerator } from "../../src/infrastructure/security/UuidIdentifierGenerator.js";
+import { DeleteAccountService } from "../../src/application/services/DeleteAccountService.js";
 import { AuthController } from "../../src/presentation/http/controllers/AuthController.js";
 import { RouteController } from "../../src/presentation/http/controllers/RouteController.js";
 import { AuthenticationMiddleware } from "../../src/presentation/http/middleware/AuthenticationMiddleware.js";
@@ -173,6 +174,7 @@ export function createTestDependencies(environment: Environment): ApplicationDep
       new LogoutAllSessionsService(authSessionRepository),
       new GetCurrentUserService(userAccountRepository),
       new UpdateAccessibilityNeedsService(userAccountRepository),
+      new DeleteAccountService(userAccountRepository, passwordHasher, {} as EvidenceStorage),
       new RefreshTokenCookieManager(false),
     ),
     authenticationMiddleware: new AuthenticationMiddleware(accessTokenProvider),

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { join } from "node:path";
 import { StoreObstacleEvidenceService } from "../application/services/community/StoreObstacleEvidenceService.js";
+import { DeleteAccountService } from "../application/services/DeleteAccountService.js";
 import { PurgeExpiredPasswordResetsService } from "../application/services/PurgeExpiredPasswordResetsService.js";
 import { RequestPasswordResetService } from "../application/services/RequestPasswordResetService.js";
 import { ResetPasswordService } from "../application/services/ResetPasswordService.js";
@@ -333,6 +334,7 @@ export function createApplicationDependencies(
       logoutAllSessionsService,
       getCurrentUserService,
       new UpdateAccessibilityNeedsService(userAccountRepository),
+      new DeleteAccountService(userAccountRepository, passwordHasher, evidenceStorage),
       refreshTokenCookieManager,
     ),
     authenticationMiddleware: new AuthenticationMiddleware(accessTokenProvider),
