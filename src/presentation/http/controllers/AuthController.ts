@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
+import { DeleteAccountService } from "../../../application/services/DeleteAccountService.js";
 import { GetCurrentUserService } from "../../../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../../../application/services/LoginUserService.js";
 import { LogoutAllSessionsService } from "../../../application/services/LogoutAllSessionsService.js";
@@ -15,6 +16,8 @@ import { PublicUserAccount } from "../../../domain/models/UserAccount.js";
 import {
   AuthenticationResponse,
   AuthenticatedUserResponse,
+  DeleteAccountBody,
+  deleteAccountBodySchema,
   LoginBody,
   loginBodySchema,
   RegisterBody,
@@ -33,6 +36,7 @@ export class AuthController {
     private readonly logoutAllSessionsService: LogoutAllSessionsService,
     private readonly getCurrentUserService: GetCurrentUserService,
     private readonly updateAccessibilityNeedsService: UpdateAccessibilityNeedsService,
+    private readonly deleteAccountService: DeleteAccountService,
     private readonly refreshTokenCookieManager: RefreshTokenCookieManager,
   ) {}
 
@@ -153,6 +157,24 @@ export class AuthController {
         healthDataConsent: body.healthDataConsent,
       });
       response.status(200).json(this.toUserResponse(user));
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public deleteAccount = async (
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const body: DeleteAccountBody = deleteAccountBodySchema.parse(request.body);
+      await this.deleteAccountService.execute({
+        userId: this.getAuthenticatedUserId(request),
+        password: body.password,
+      });
+      this.refreshTokenCookieManager.clear(response);
+      response.status(204).send();
     } catch (error: unknown) {
       next(error);
     }

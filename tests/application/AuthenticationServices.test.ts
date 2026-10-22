@@ -29,7 +29,13 @@ import {
 } from "../../src/application/services/RegisterUserService.js";
 import { HealthDataConsentRequiredError } from "../../src/application/errors/HealthDataConsentRequiredError.js";
 import { currentPrivacyPolicyVersion } from "../../src/application/privacy/PrivacyPolicy.js";
+import { DeleteAccountService } from "../../src/application/services/DeleteAccountService.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
+import {
+  EvidenceFile,
+  EvidenceStorage,
+  StoredEvidence,
+} from "../../src/application/storage/EvidenceStorage.js";
 import { SessionIssuer } from "../../src/application/services/SessionIssuer.js";
 import { AuthSession } from "../../src/domain/models/AuthSession.js";
 import {
@@ -209,6 +215,42 @@ describe("privacy rules", (): void => {
     expect(updated.healthDataConsentGrantedAt).toBeNull();
   });
 
+  it("erases the account and the photos of its reports", async (): Promise<void> => {
+    const userRepository = new InMemoryUserAccountRepository();
+    const registered = await createRegisterService(userRepository, consentInstant).execute(
+      registrationRequest({ accessibilityProfiles: [], healthDataConsent: false }),
+    );
+    userRepository.evidenceImageUrlsByUser.set(registered.user.id, ["https://files/a.jpg"]);
+    const evidenceStorage = new RecordingEvidenceStorage();
+    const service = new DeleteAccountService(
+      userRepository,
+      new PredictablePasswordHasher(),
+      evidenceStorage,
+    );
+
+    await service.execute({ userId: registered.user.id, password: "a-secure-password" });
+
+    expect(await userRepository.findById(registered.user.id)).toBeNull();
+    expect(evidenceStorage.deletedUrls).toEqual(["https://files/a.jpg"]);
+  });
+
+  it("keeps the account when the password is wrong", async (): Promise<void> => {
+    const userRepository = new InMemoryUserAccountRepository();
+    const registered = await createRegisterService(userRepository, consentInstant).execute(
+      registrationRequest({ accessibilityProfiles: [], healthDataConsent: false }),
+    );
+    const service = new DeleteAccountService(
+      userRepository,
+      new PredictablePasswordHasher(),
+      new RecordingEvidenceStorage(),
+    );
+
+    await expect(
+      service.execute({ userId: registered.user.id, password: "wrong-password" }),
+    ).rejects.toBeInstanceOf(AuthenticationError);
+    expect(await userRepository.findById(registered.user.id)).not.toBeNull();
+  });
+
 });
 
 interface RegistrationChoice {
@@ -235,6 +277,18 @@ function createRegisterService(
     createSessionIssuer(new InMemoryAuthSessionRepository()),
     (): Date => now,
   );
+}
+
+class RecordingEvidenceStorage implements EvidenceStorage {
+  public readonly deletedUrls: string[] = [];
+
+  public async saveObstacleImage(file: EvidenceFile): Promise<StoredEvidence> {
+    return { imageUrl: `https://files/${file.originalName}`, mimeType: file.mimeType };
+  }
+
+  public async deleteObstacleImage(imageUrl: string): Promise<void> {
+    this.deletedUrls.push(imageUrl);
+  }
 }
 
 function createSessionIssuer(

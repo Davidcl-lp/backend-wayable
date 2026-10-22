@@ -44,6 +44,7 @@ export const deleteAccountBodySchema = z.object({
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type UpdateAccessibilityNeedsBody = z.infer<typeof updateAccessibilityNeedsBodySchema>;
+export type DeleteAccountBody = z.infer<typeof deleteAccountBodySchema>;
 export type RequestPasswordResetBody = z.infer<typeof requestPasswordResetBodySchema>;
 export type ConfirmPasswordResetBody = z.infer<typeof confirmPasswordResetBodySchema>;
 
