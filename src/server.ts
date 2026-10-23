@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { Express } from "express";
 import { createApp } from "./app.js";
+import { expiredSessionCleanupIntervalMs } from "./application/privacy/PrivacyPolicy.js";
 import { createApplicationDependencies } from "./composition/createApplicationDependencies.js";
 import { Environment, EnvironmentLoader } from "./config/Environment.js";
 
@@ -12,6 +13,11 @@ app.listen(environment.PORT, (): void => {
   console.log(`Wayable API listening on port ${environment.PORT}.`);
 });
 
+interface CleanupTask {
+  readonly description: string;
+  execute(): Promise<number>;
+}
+
 dependencies.backfillReviewedPlacesService.execute().then(
   (recorded: number): void => {
     if (recorded > 0) console.log(`Recorded ${recorded} reviewed places for the map.`);
@@ -20,3 +26,28 @@ dependencies.backfillReviewedPlacesService.execute().then(
     console.error("Reviewed place backfill failed", error);
   },
 );
+
+scheduleDailyCleanup([
+  {
+    description: "expired sessions",
+    execute: (): Promise<number> => dependencies.purgeExpiredSessionsService.execute(),
+  },
+  {
+    description: "expired password reset links",
+    execute: (): Promise<number> => dependencies.purgeExpiredPasswordResetsService.execute(),
+  },
+]);
+
+function scheduleDailyCleanup(tasks: readonly CleanupTask[]): void {
+  const runCleanup = async (): Promise<void> => {
+    for (const task of tasks) {
+      const deletedCount = await task.execute();
+      if (deletedCount > 0) {
+        console.log(`Deleted ${deletedCount} ${task.description}.`);
+      }
+    }
+  };
+
+  void runCleanup();
+  setInterval(runCleanup, expiredSessionCleanupIntervalMs).unref();
+}

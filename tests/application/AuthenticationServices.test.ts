@@ -30,6 +30,7 @@ import {
 import { HealthDataConsentRequiredError } from "../../src/application/errors/HealthDataConsentRequiredError.js";
 import { currentPrivacyPolicyVersion } from "../../src/application/privacy/PrivacyPolicy.js";
 import { DeleteAccountService } from "../../src/application/services/DeleteAccountService.js";
+import { PurgeExpiredSessionsService } from "../../src/application/services/PurgeExpiredSessionsService.js";
 import { UpdateAccessibilityNeedsService } from "../../src/application/services/UpdateAccessibilityNeedsService.js";
 import {
   EvidenceFile,
@@ -251,6 +252,29 @@ describe("privacy rules", (): void => {
     expect(await userRepository.findById(registered.user.id)).not.toBeNull();
   });
 
+  it("deletes only sessions whose refresh token has expired", async (): Promise<void> => {
+    const now = new Date("2026-10-03T12:00:00Z");
+    const sessionRepository = new InMemoryAuthSessionRepository();
+    for (const expiresAt of [new Date("2026-10-01T00:00:00Z"), new Date("2026-10-30T00:00:00Z")]) {
+      await sessionRepository.create({
+        sessionFamilyId: "family",
+        refreshTokenHash: `hash:${expiresAt.toISOString()}`,
+        userId: "user-1",
+        expiresAt,
+        ipAddress: "203.0.113.7",
+      });
+    }
+
+    const deletedCount = await new PurgeExpiredSessionsService(
+      sessionRepository,
+      (): Date => now,
+    ).execute();
+
+    expect(deletedCount).toBe(1);
+    expect(sessionRepository.sessions.map((session: AuthSession): Date => session.expiresAt)).toEqual([
+      new Date("2026-10-30T00:00:00Z"),
+    ]);
+  });
 });
 
 interface RegistrationChoice {
