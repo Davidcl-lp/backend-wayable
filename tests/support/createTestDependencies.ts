@@ -65,6 +65,7 @@ import { JoseAccessTokenProvider } from "../../src/infrastructure/security/JoseA
 import { SecureRefreshTokenProvider } from "../../src/infrastructure/security/SecureRefreshTokenProvider.js";
 import { UuidIdentifierGenerator } from "../../src/infrastructure/security/UuidIdentifierGenerator.js";
 import { DeleteAccountService } from "../../src/application/services/DeleteAccountService.js";
+import { PurgeExpiredSessionsService } from "../../src/application/services/PurgeExpiredSessionsService.js";
 import { AuthController } from "../../src/presentation/http/controllers/AuthController.js";
 import { RouteController } from "../../src/presentation/http/controllers/RouteController.js";
 import { AuthenticationMiddleware } from "../../src/presentation/http/middleware/AuthenticationMiddleware.js";
@@ -141,6 +142,7 @@ export function createTestDependencies(environment: Environment): ApplicationDep
       ),
     ),
     purgeExpiredPasswordResetsService: new PurgeExpiredPasswordResetsService(passwordResetRepository),
+    purgeExpiredSessionsService: new PurgeExpiredSessionsService(authSessionRepository),
     communityController: new CommunityController(
       new CreatePhysicalObstacleService(communityRepository),
       new RevisePhysicalObstacleService(communityRepository),
