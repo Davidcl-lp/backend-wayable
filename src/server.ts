@@ -39,15 +39,21 @@ scheduleDailyCleanup([
 ]);
 
 function scheduleDailyCleanup(tasks: readonly CleanupTask[]): void {
-  const runCleanup = async (): Promise<void> => {
+  const runCleanup = (): void => {
     for (const task of tasks) {
-      const deletedCount = await task.execute();
-      if (deletedCount > 0) {
-        console.log(`Deleted ${deletedCount} ${task.description}.`);
-      }
+      task.execute().then(
+        (deletedCount: number): void => {
+          if (deletedCount > 0) {
+            console.log(`Deleted ${deletedCount} ${task.description}.`);
+          }
+        },
+        (error: unknown): void => {
+          console.error(`Cleanup of ${task.description} failed`, error);
+        },
+      );
     }
   };
 
-  void runCleanup();
+  runCleanup();
   setInterval(runCleanup, expiredSessionCleanupIntervalMs).unref();
 }
