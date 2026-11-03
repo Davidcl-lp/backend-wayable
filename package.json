@@ -15,7 +15,7 @@
     "prisma:migrate": "prisma migrate dev"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=22"
   },
   "dependencies": {
     "@prisma/client": "6.12.0",
