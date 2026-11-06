@@ -1,15 +1,15 @@
-import cookieParser from "cookie-parser";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import express, { Express, Request, Response } from "express";
 import { join } from "node:path";
 import { ApplicationDependencies } from "./composition/createApplicationDependencies.js";
 import { Environment } from "./config/Environment.js";
-import { createAuthRouter } from "./presentation/http/routes/createAuthRouter.js";
 import { errorHandler } from "./presentation/http/middleware/errorHandler.js";
-import { createAssistantRouter } from "./presentation/http/routes/createAssistantRouter.js";
 import { createRouteRouter } from "./presentation/http/routes/createRouteRouter.js";
+import { createAuthRouter } from "./presentation/http/routes/createAuthRouter.js";
 import { createPlaceRouter } from "./presentation/http/routes/createPlaceRouter.js";
 import { createCommunityRouter } from "./presentation/http/routes/createCommunityRouter.js";
+import { createAssistantRouter } from "./presentation/http/routes/createAssistantRouter.js";
 
 interface HealthResponseBody {
   readonly status: "ok";
