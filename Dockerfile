@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim
+FROM node:22-bookworm-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
@@ -11,9 +11,9 @@ RUN npx prisma generate
 
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
-RUN npm run build && chown -R node:node /app
+RUN npm run build && mkdir -p uploads && chown -R node:node /app
 
 ENV NODE_ENV=production PORT=8000
 USER node
 EXPOSE 8000
-CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/server.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]

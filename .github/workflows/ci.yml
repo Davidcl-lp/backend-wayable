@@ -11,18 +11,23 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    name: Tests
+  checks:
+    name: Tipos, tests y build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npx prisma generate
+      - run: npx prisma validate
+        env:
+          DATABASE_URL: postgresql://wayable:wayable@localhost:5432/wayable
+      - run: npm run typecheck
       - run: npm test
+      - run: npm run build
 
   docker:
     name: Imagen Docker

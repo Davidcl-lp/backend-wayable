@@ -1,12 +1,13 @@
 import { NextFunction, Request, Response } from "express";
 import { AuthenticationError } from "../../../application/errors/AuthenticationError.js";
+import { DeleteAccountService } from "../../../application/services/DeleteAccountService.js";
 import { GetCurrentUserService } from "../../../application/services/GetCurrentUserService.js";
 import { LoginUserService } from "../../../application/services/LoginUserService.js";
 import { LogoutAllSessionsService } from "../../../application/services/LogoutAllSessionsService.js";
 import { LogoutSessionService } from "../../../application/services/LogoutSessionService.js";
 import { RefreshSessionService } from "../../../application/services/RefreshSessionService.js";
 import { RegisterUserService } from "../../../application/services/RegisterUserService.js";
-import { UpdateAccessibilityProfileService } from "../../../application/services/UpdateAccessibilityProfileService.js";
+import { UpdateAccessibilityNeedsService } from "../../../application/services/UpdateAccessibilityNeedsService.js";
 import {
   AuthenticationContext,
   AuthenticationResult,
@@ -15,12 +16,14 @@ import { PublicUserAccount } from "../../../domain/models/UserAccount.js";
 import {
   AuthenticationResponse,
   AuthenticatedUserResponse,
+  DeleteAccountBody,
+  deleteAccountBodySchema,
   LoginBody,
   loginBodySchema,
   RegisterBody,
   registerBodySchema,
-  UpdateAccessibilityProfileBody,
-  updateAccessibilityProfileBodySchema,
+  UpdateAccessibilityNeedsBody,
+  updateAccessibilityNeedsBodySchema,
 } from "../schemas/authSchemas.js";
 import { RefreshTokenCookieManager } from "../security/RefreshTokenCookieManager.js";
 
@@ -32,7 +35,8 @@ export class AuthController {
     private readonly logoutSessionService: LogoutSessionService,
     private readonly logoutAllSessionsService: LogoutAllSessionsService,
     private readonly getCurrentUserService: GetCurrentUserService,
-    private readonly updateAccessibilityProfileService: UpdateAccessibilityProfileService,
+    private readonly updateAccessibilityNeedsService: UpdateAccessibilityNeedsService,
+    private readonly deleteAccountService: DeleteAccountService,
     private readonly refreshTokenCookieManager: RefreshTokenCookieManager,
   ) {}
 
@@ -138,19 +142,39 @@ export class AuthController {
     }
   };
 
-  public updateAccessibilityProfile = async (
+  public updateAccessibilityNeeds = async (
     request: Request,
     response: Response<AuthenticatedUserResponse>,
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const body: UpdateAccessibilityProfileBody =
-        updateAccessibilityProfileBodySchema.parse(request.body);
-      const user = await this.updateAccessibilityProfileService.execute({
+      const body: UpdateAccessibilityNeedsBody = updateAccessibilityNeedsBodySchema.parse(
+        request.body,
+      );
+      const user = await this.updateAccessibilityNeedsService.execute({
         userId: this.getAuthenticatedUserId(request),
-        accessibilityProfile: body.accessibilityProfile,
+        accessibilityProfiles: body.accessibilityProfiles,
+        healthDataConsent: body.healthDataConsent,
       });
       response.status(200).json(this.toUserResponse(user));
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public deleteAccount = async (
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const body: DeleteAccountBody = deleteAccountBodySchema.parse(request.body);
+      await this.deleteAccountService.execute({
+        userId: this.getAuthenticatedUserId(request),
+        password: body.password,
+      });
+      this.refreshTokenCookieManager.clear(response);
+      response.status(204).send();
     } catch (error: unknown) {
       next(error);
     }
@@ -178,7 +202,9 @@ export class AuthController {
       id: user.id,
       email: user.email,
       displayName: user.displayName,
-      accessibilityProfile: user.accessibilityProfile,
+      accessibilityProfiles: user.accessibilityProfiles,
+      healthDataConsentGrantedAt:
+        user.healthDataConsentGrantedAt?.toISOString() ?? null,
       createdAt: user.createdAt.toISOString(),
     };
   }

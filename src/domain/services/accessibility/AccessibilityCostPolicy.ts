@@ -1,4 +1,4 @@
-import { AccessibilityProfileType } from "../../models/AccessibilityProfileType.js";
+import { AccessibilityNeeds } from "../../models/AccessibilityNeeds.js";
 import { AccessibilityWarningCode } from "../../models/AccessibilityWarning.js";
 import { StreetNode } from "../../models/StreetNode.js";
 import { StreetSegment } from "../../models/StreetSegment.js";
@@ -13,6 +13,7 @@ export interface TraversalContext {
 
 export type PenaltyFactor =
   | "barrier"
+  | `community_obstacle:${string}`
   | "wheelchair_limited_access"
   | "surface"
   | "smoothness"
@@ -43,6 +44,6 @@ export interface TraversalEvaluation {
 }
 
 export interface AccessibilityCostPolicy {
-  readonly profileType: AccessibilityProfileType;
+  readonly needs: AccessibilityNeeds;
   evaluate(context: TraversalContext): TraversalEvaluation;
 }

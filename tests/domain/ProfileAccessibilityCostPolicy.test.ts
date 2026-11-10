@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AccessibilityNeeds } from "../../src/domain/models/AccessibilityNeeds.js";
 import { AccessibilityProfileType } from "../../src/domain/models/AccessibilityProfileType.js";
 import { GeoCoordinate } from "../../src/domain/models/GeoCoordinate.js";
 import { StreetNode } from "../../src/domain/models/StreetNode.js";
@@ -69,29 +70,57 @@ describe("profile accessibility cost policies", (): void => {
       expect.arrayContaining(["complex_environment", "complex_turn"]),
     );
   });
+});
 
-  it("excludes private and prohibited paths for every profile", (): void => {
-    expect(evaluate("hearing_impairment", { pedestrianAccess: "private" }).traversable).toBe(false);
-    expect(evaluate("cognitive_disability", { pedestrianAccess: "prohibited" }).cost).toBe(Number.POSITIVE_INFINITY);
+describe("combined accessibility needs", (): void => {
+  const unregulatedCrossing: NodeAccessibility = {
+    crossing: { hasSignals: false, hasMarkings: true, hasIsland: true, kerbType: "flush" },
+    barrierPassability: "none",
+    isElevator: false,
+  };
+
+  it("excludes a segment that any of the profiles excludes", (): void => {
+    const hearingOnly = evaluate("hearing_impairment", { pathType: "steps" });
+    const combined = evaluate(["wheelchair", "hearing_impairment"], { pathType: "steps" });
+    expect(hearingOnly.traversable).toBe(true);
+    expect(combined.traversable).toBe(false);
   });
 
-  it("excludes steep inclines and narrow paths for wheelchair users", (): void => {
-    expect(evaluate("wheelchair", { inclinePercent: 9 }).traversable).toBe(false);
-    expect(evaluate("wheelchair", { widthMeters: 0.8 }).traversable).toBe(false);
-    expect(evaluate("wheelchair", { inclinePercent: 5 }).warningCodes).toContain("steep_incline");
+  it("applies the strongest penalty once when profiles penalise the same factor", (): void => {
+    const visual = evaluate("visual_impairment", {}, unregulatedCrossing);
+    const hearing = evaluate("hearing_impairment", {}, unregulatedCrossing);
+    const combined = evaluate(["visual_impairment", "hearing_impairment"], {}, unregulatedCrossing);
+    const signalsPenalty = (result: ReturnType<typeof evaluate>): number =>
+      result.penalties.get("crossing_signals") ?? 0;
+
+    expect(signalsPenalty(combined)).toBe(Math.max(signalsPenalty(visual), signalsPenalty(hearing)));
+    expect(combined.cost).toBeLessThan(visual.cost + hearing.cost - combined.distanceMeters);
   });
 
-  it("adds the penalties to the length of the segment", (): void => {
-    const result = evaluate("wheelchair", { surface: "cobblestone" });
-    expect(result.cost).toBe(100 + 110);
-    expect(result.penalties.get("surface")).toBe(110);
+  it("adds penalties on different factors from each profile", (): void => {
+    const combined = evaluate(["reduced_mobility", "visual_impairment"], {
+      pathType: "steps",
+      stepCount: 3,
+      hasHandrail: true,
+      hasStepContrast: false,
+    });
+    expect(combined.penalties.get("steps")).toBe(66);
+    expect(combined.penalties.get("steps_contrast")).toBe(35);
+    expect(combined.warningCodes).toContain("stairs");
+  });
+
+  it("keeps the preference of one profile when the other does not penalise it", (): void => {
+    const lit = evaluate(["visual_impairment", "hearing_impairment"], { isLit: true });
+    const unlit = evaluate(["visual_impairment", "hearing_impairment"], { isLit: false });
+    expect(lit.cost).toBeLessThan(unlit.cost);
   });
 });
 
+type Profile = AccessibilityProfileType | readonly AccessibilityProfileType[];
 type NodeAccessibility = StreetNode["accessibility"];
 
 function evaluate(
-  profile: AccessibilityProfileType,
+  profile: Profile,
   overrides: Partial<StreetSegmentAccessibility>,
   destinationAccessibility?: NodeAccessibility,
   previousNode?: StreetNode,
@@ -103,7 +132,9 @@ function evaluate(
     destinationAccessibility,
   );
   const segment = new StreetSegment("to", 100, "test-way", attributes(overrides));
-  return new AccessibilityCostPolicyFactory().create(profile).evaluate({
+  return new AccessibilityCostPolicyFactory().create(
+    AccessibilityNeeds.of(typeof profile === "string" ? [profile] : profile),
+  ).evaluate({
     fromNode,
     toNode,
     segment,

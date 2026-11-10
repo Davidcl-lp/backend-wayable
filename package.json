@@ -8,32 +8,41 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "test:community-smoke": "node scripts/community-smoke-test.mjs",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=22"
   },
   "dependencies": {
     "@prisma/client": "6.12.0",
-    "argon2": "^0.44.0",
+    "@types/multer": "^2.3.0",
+    "argon2": "^0.45.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.3",
     "express": "^5.2.1",
-    "express-rate-limit": "^8.6.0",
-    "jose": "^6.2.3",
-    "zod": "^4.3.6"
+    "express-rate-limit": "^8.7.0",
+    "jose": "^6.2.12",
+    "multer": "^2.4.0",
+    "nodemailer": "^7.0.13",
+    "opening_hours": "^3.15.0",
+    "sharp": "^0.34.5",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/node": "^24.19.5",
-    "@vitest/coverage-v8": "^4.1.4",
+    "@types/node": "^26.6.2",
+    "@types/nodemailer": "^8.0.2",
+    "@vitest/coverage-v8": "^5.0.1",
     "prisma": "6.12.0",
-    "tsx": "^4.21.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.4"
+    "vitest": "^5.0.1"
   }
 }
