@@ -189,6 +189,20 @@ export const assistantTools: readonly AssistantToolDefinition[] = [
     },
   },
   {
+    name: "set_input_mode",
+    description:
+      "Changes how the person talks to you: live (continuous conversation with the microphone open), " +
+      "dictation (one spoken question per tap, answered aloud) or text (they write and you answer in writing). " +
+      "Use it when they ask to write instead of talking, to stop the open microphone without leaving, or to talk " +
+      "live again. It applies after your reply, so confirm it in one short sentence.",
+    parameters: {
+      type: "object",
+      properties: { mode: { type: "string", enum: ["live", "dictation", "text"] } },
+      required: ["mode"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "end_conversation",
     description: "Ends the voice conversation when the person says goodbye or asks to stop listening.",
     parameters: noParameters,
