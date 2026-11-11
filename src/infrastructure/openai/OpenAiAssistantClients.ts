@@ -146,11 +146,6 @@ export class OpenAiTextToSpeech implements TextToSpeech {
   }
 }
 
-const transcriptionVocabulary =
-  "Wayable, Pío. Spar, HiperDino, Mercadona, Lidl, guagua, farmacia, aseo adaptado, silla de ruedas, bastón. " +
-  "Las Palmas de Gran Canaria, Las Canteras, Mesa y López, Triana, Vegueta, Guanarteme, Alcaravaneras, Santa Catalina, " +
-  "Telde, Arucas, Maspalomas, Santa Cruz de Tenerife, La Laguna.";
-
 const responsesSchema = z.object({
   output: z.array(
     z.object({
@@ -226,11 +221,11 @@ export class OpenAiRealtimeSessionProvider implements RealtimeSessionProvider {
         max_output_tokens: 700,
         audio: {
           input: {
-            noise_reduction: { type: "near_field" },
-            transcription: { model: this.transcriptionModel, language: "es", prompt: transcriptionVocabulary },
+            noise_reduction: { type: "far_field" },
+            transcription: { model: this.transcriptionModel, language: "es" },
             turn_detection: {
               type: "semantic_vad",
-              eagerness: "high",
+              eagerness: "auto",
               create_response: true,
               interrupt_response: true,
             },
